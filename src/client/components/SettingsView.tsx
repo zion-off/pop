@@ -250,14 +250,19 @@ export function SettingsView({ onSignedOut }: { onSignedOut: () => void }) {
     });
 
   return (
-    <div className="grid gap-6">
-      <PushSection />
-      <RetentionSection />
-      <PasskeysSection />
-      <AppearanceSection />
-      <div className="grid gap-2 pt-2">
-        <DestructiveActionRow label="Sign out" disabled={action.pending} onClick={signOut} />
-        <ErrorBanner message={action.error} />
+    <div className="grid gap-4">
+      <div className="flex min-h-11 items-center justify-between gap-2">
+        <h1 className="text-[22px] leading-none font-bold tracking-tight text-ink">Settings</h1>
+      </div>
+      <div className="grid gap-6">
+        <PushSection />
+        <RetentionSection />
+        <PasskeysSection />
+        <AppearanceSection />
+        <div className="grid gap-2 pt-2">
+          <DestructiveActionRow label="Sign out" disabled={action.pending} onClick={signOut} />
+          <ErrorBanner message={action.error} />
+        </div>
       </div>
     </div>
   );

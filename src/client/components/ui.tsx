@@ -290,7 +290,7 @@ export function SkeletonBar({ width, height }: { width: string; height: number }
     <div
       aria-hidden="true"
       style={{ width, height }}
-      className="relative overflow-hidden rounded-md bg-surface-subtle"
+      className="relative overflow-hidden rounded-[3px] bg-surface-subtle"
     >
       <div className="absolute inset-0 animate-[shimmer_1.4s_infinite_ease-in-out] bg-linear-to-r from-transparent via-tint to-transparent motion-reduce:animate-none" />
     </div>

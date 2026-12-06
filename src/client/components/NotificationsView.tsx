@@ -245,7 +245,8 @@ export function NotificationsView() {
   return (
     <div className="grid gap-4">
       {selected === null && (
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex min-h-11 items-center justify-between gap-2">
+          <h1 className="sr-only">Notifications</h1>
           <SegmentedControl
             options={GROUPING_OPTIONS}
             value={grouping}

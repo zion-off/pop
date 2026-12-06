@@ -243,8 +243,9 @@ export function ChannelsView() {
   if (channels.data === null || config.data === null) {
     return (
       <div className="grid gap-4">
-        <div className="-mr-3 flex justify-end">
-          <Button variant="ghost" size="sm" disabled>
+        <div className="flex min-h-11 items-center justify-between gap-2">
+          <h1 className="text-[22px] leading-none font-bold tracking-tight text-ink">Channels</h1>
+          <Button variant="ghost" size="sm" disabled className="-mr-3">
             New channel
           </Button>
         </div>
@@ -309,8 +310,14 @@ export function ChannelsView() {
 
   return (
     <div className="grid gap-4">
-      <div className="-mr-3 flex justify-end">
-        <Button variant="ghost" size="sm" onClick={() => setScreen({ view: 'create' })}>
+      <div className="flex min-h-11 items-center justify-between gap-2">
+        <h1 className="text-[22px] leading-none font-bold tracking-tight text-ink">Channels</h1>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => setScreen({ view: 'create' })}
+          className="-mr-3"
+        >
           New channel
         </Button>
       </div>

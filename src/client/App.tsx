@@ -8,7 +8,7 @@ import { PushBanner } from './components/PushBanner.tsx';
 import { SettingsView } from './components/SettingsView.tsx';
 import { SignIn } from './components/SignIn.tsx';
 import { LoadFailure, NotificationListSkeleton } from './components/ui.tsx';
-import { ROUTE_LABELS, stateLoader, useResource, useRoute } from './hooks.ts';
+import { stateLoader, useResource, useRoute } from './hooks.ts';
 import { needsHomeScreenInstall } from './lib/platform.ts';
 import { resyncPush } from './lib/push.ts';
 
@@ -22,7 +22,6 @@ function Main({ onSignedOut }: { onSignedOut: () => void }) {
   return (
     <div className="min-h-dvh overflow-x-clip bg-surface">
       <main className="mx-auto grid max-w-lg grid-cols-[minmax(0,1fr)] gap-5 px-4 pt-[calc(1.75rem+env(safe-area-inset-top))] pb-[calc(6rem+env(safe-area-inset-bottom))]">
-        <h1 className="sr-only">{ROUTE_LABELS[route]}</h1>
         <PushBanner />
         {route === 'notifications' && <NotificationsView />}
         {route === 'channels' && <ChannelsView />}
@@ -55,7 +54,7 @@ export function App() {
       <div className="min-h-dvh bg-surface">
         <main className="mx-auto grid max-w-lg gap-5 px-4 pt-[calc(1.75rem+env(safe-area-inset-top))] pb-[calc(6rem+env(safe-area-inset-bottom))]">
           <div className="grid gap-4">
-            <div className="flex min-h-10 items-center justify-between gap-2" aria-hidden="true">
+            <div className="flex min-h-11 items-center justify-between gap-2" aria-hidden="true">
               <div className="h-9 w-40 rounded-lg bg-surface-subtle" />
               <div className="size-10" />
             </div>
