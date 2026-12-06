@@ -67,7 +67,9 @@ export class ChannelRepository {
     return changes === 1;
   }
 
+  // `changes` also counts the rows removed by the cascade, so any positive count
+  // means the channel existed.
   async delete(id: string): Promise<boolean> {
-    return (await execute(this.db.prepare('DELETE FROM channels WHERE id = ?').bind(id))) === 1;
+    return (await execute(this.db.prepare('DELETE FROM channels WHERE id = ?').bind(id))) > 0;
   }
 }
