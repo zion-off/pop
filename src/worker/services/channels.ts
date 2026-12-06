@@ -1,20 +1,26 @@
 import { LIMITS } from '../../shared/limits.ts';
 import type { Channel } from '../../shared/schemas.ts';
 import { HttpError } from '../errors.ts';
-import type { ChannelRepository } from '../repositories/channels.ts';
+import type { ChannelRepository, RetentionContext } from '../repositories/channels.ts';
+import type { SettingsRepository } from '../repositories/settings.ts';
 import type { ApiKeyService, IssuedKey } from './apiKeys.ts';
 
 export class ChannelService {
   private readonly channels: ChannelRepository;
   private readonly keys: ApiKeyService;
+  private readonly settings: SettingsRepository;
 
-  constructor(channels: ChannelRepository, keys: ApiKeyService) {
+  constructor(channels: ChannelRepository, keys: ApiKeyService, settings: SettingsRepository) {
     this.channels = channels;
     this.keys = keys;
+    this.settings = settings;
   }
 
   async list(): Promise<Channel[]> {
-    const [rows, keys] = await Promise.all([this.channels.list(), this.keys.groupedByChannel()]);
+    const [rows, keys] = await Promise.all([
+      this.retentionContext().then((context) => this.channels.list(context)),
+      this.keys.groupedByChannel(),
+    ]);
     return rows.map((row) => ({ ...row, keys: keys.get(row.id) ?? [] }));
   }
 
@@ -55,8 +61,12 @@ export class ChannelService {
     return this.keys.issue(channelId);
   }
 
+  private async retentionContext(): Promise<RetentionContext> {
+    return { now: Date.now(), defaultRetentionDays: await this.settings.getDefaultRetentionDays() };
+  }
+
   private async get(id: string): Promise<Channel> {
-    const row = await this.channels.find(id);
+    const row = await this.channels.find(id, await this.retentionContext());
     if (row === null) throw new HttpError(404, 'Channel not found');
     const keys = await this.keys.groupedByChannel();
     return { ...row, keys: keys.get(id) ?? [] };

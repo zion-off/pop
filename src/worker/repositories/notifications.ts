@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { MS_PER_DAY } from '../../shared/limits.ts';
 import { storedNotificationSchema, type StoredNotification } from '../../shared/schemas.ts';
+import { notExpired } from '../db/retention.ts';
 import { execute, queryAll, queryFirst } from '../db/query.ts';
 
 export type NewNotification = {
@@ -19,13 +19,6 @@ export type NotificationQuery = {
 };
 
 const insertedSchema = z.object({ id: z.number().int() });
-
-// A notification is expired once it is older than its channel's retention, or
-// the default retention when the channel has none. The arguments are the
-// numbered placeholders that hold the current time and the default retention.
-function notExpired(now: string, defaultDays: string): string {
-  return `n.created_at >= ${now} - COALESCE(c.retention_days, ${defaultDays}) * ${MS_PER_DAY}`;
-}
 
 export class NotificationRepository {
   private readonly db: D1Database;

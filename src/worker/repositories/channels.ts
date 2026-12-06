@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { channelRowSchema } from '../../shared/schemas.ts';
+import { notExpired } from '../db/retention.ts';
 import { execute, queryAll, queryFirst } from '../db/query.ts';
 
 export type ChannelRow = z.infer<typeof channelRowSchema>;
@@ -11,11 +12,18 @@ export type NewChannel = {
   createdAt: number;
 };
 
+// What counts as an expired notification, so counts match what the list shows.
+export type RetentionContext = {
+  now: number;
+  defaultRetentionDays: number;
+};
+
 const countSchema = z.object({ total: z.number().int() });
 
 const SELECT_WITH_COUNT = `
   SELECT c.id, c.name, c.retention_days AS retentionDays, c.created_at AS createdAt,
-    (SELECT COUNT(*) FROM notifications n WHERE n.channel_id = c.id) AS notificationCount
+    (SELECT COUNT(*) FROM notifications n
+       WHERE n.channel_id = c.id AND ${notExpired('?1', '?2')}) AS notificationCount
   FROM channels c`;
 
 export class ChannelRepository {
@@ -25,15 +33,20 @@ export class ChannelRepository {
     this.db = db;
   }
 
-  list(): Promise<ChannelRow[]> {
+  list({ now, defaultRetentionDays }: RetentionContext): Promise<ChannelRow[]> {
     return queryAll(
-      this.db.prepare(`${SELECT_WITH_COUNT} ORDER BY c.name COLLATE NOCASE`),
+      this.db
+        .prepare(`${SELECT_WITH_COUNT} ORDER BY c.name COLLATE NOCASE`)
+        .bind(now, defaultRetentionDays),
       channelRowSchema,
     );
   }
 
-  find(id: string): Promise<ChannelRow | null> {
-    return queryFirst(this.db.prepare(`${SELECT_WITH_COUNT} WHERE c.id = ?`).bind(id), channelRowSchema);
+  find(id: string, { now, defaultRetentionDays }: RetentionContext): Promise<ChannelRow | null> {
+    return queryFirst(
+      this.db.prepare(`${SELECT_WITH_COUNT} WHERE c.id = ?3`).bind(now, defaultRetentionDays, id),
+      channelRowSchema,
+    );
   }
 
   async count(): Promise<number> {
