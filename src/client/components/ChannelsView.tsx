@@ -7,15 +7,14 @@ import { channelsLoader, configLoader, useAction, useResource } from '../hooks.t
 import { pluralize } from '../lib/format.ts';
 import { KeyList, RevealedKeyPage, type RevealedKey } from './Keys.tsx';
 import { RetentionInput } from './RetentionInput.tsx';
+import { SwipeableRow } from './SwipeableRow.tsx';
 import {
   Button,
   ChannelListSkeleton,
-  DestructiveActionRow,
   EmptyState,
   ErrorBanner,
   FieldInput,
   GroupSection,
-  InlineConfirm,
   LoadFailure,
   SubpageHeader,
 } from './ui.tsx';
@@ -158,17 +157,6 @@ function ChannelDetail({
   onChanged,
   onKeyIssued,
 }: DetailProps) {
-  const action = useAction();
-  const [confirmingDelete, setConfirmingDelete] = useState(false);
-
-  const handleDelete = () => {
-    void action.run(async () => {
-      await api.deleteChannel(channel.id);
-      onBack();
-      onChanged();
-    });
-  };
-
   return (
     <div className="grid gap-6">
       <SubpageHeader
@@ -176,7 +164,7 @@ function ChannelDetail({
         backLabel="Back to channels"
         onBack={onBack}
         action={
-          <Button variant="ghost" size="lg" disabled={action.pending} onClick={onRename}>
+          <Button variant="ghost" size="lg" onClick={onRename}>
             Edit
           </Button>
         }
@@ -199,23 +187,6 @@ function ChannelDetail({
           />
         </div>
       </GroupSection>
-
-      {confirmingDelete ? (
-        <InlineConfirm
-          message={`Delete ${channel.name} and its ${pluralize(channel.notificationCount, 'notification')}? Its API keys will stop working immediately.`}
-          confirmLabel="Delete channel"
-          pending={action.pending}
-          error={action.error}
-          onConfirm={handleDelete}
-          onCancel={() => setConfirmingDelete(false)}
-        />
-      ) : (
-        <DestructiveActionRow
-          label="Delete channel"
-          disabled={action.pending}
-          onClick={() => setConfirmingDelete(true)}
-        />
-      )}
     </div>
   );
 }
@@ -229,13 +200,22 @@ function channelSummary(channel: Channel, defaultDays: number): string {
 export function ChannelsView() {
   const channels = useResource(channelsLoader);
   const config = useResource(configLoader);
+  const deleteAction = useAction();
   const [screen, setScreen] = useState<ChannelScreen>({ view: 'list' });
   const [revealed, setRevealed] = useState<RevealedKey | null>(null);
+  const [swipedId, setSwipedId] = useState<string | null>(null);
 
   const reload = () => {
     channels.reload();
     config.reload();
   };
+
+  const removeChannel = (id: string) =>
+    void deleteAction.run(async () => {
+      await api.deleteChannel(id);
+      setSwipedId(null);
+      reload();
+    });
 
   if (channels.error !== null && channels.data === null) {
     return <LoadFailure error={channels.error} onRetry={channels.reload} />;
@@ -330,7 +310,13 @@ export function ChannelsView() {
       ) : (
         <ul className="-mx-4 divide-y divide-hairline border-y border-hairline">
           {channels.data.channels.map((channel) => (
-            <li key={channel.id}>
+            <SwipeableRow
+              key={channel.id}
+              open={swipedId === channel.id}
+              disabled={deleteAction.pending}
+              onOpenChange={(isOpen) => setSwipedId(isOpen ? channel.id : null)}
+              onDelete={() => removeChannel(channel.id)}
+            >
               <button
                 type="button"
                 onClick={() => setScreen({ view: 'detail', channelId: channel.id })}
@@ -346,10 +332,11 @@ export function ChannelsView() {
                 </div>
                 <CaretRightIcon size={15} className="shrink-0 text-ink-tertiary" />
               </button>
-            </li>
+            </SwipeableRow>
           ))}
         </ul>
       )}
+      <ErrorBanner message={deleteAction.error} />
     </div>
   );
 }
