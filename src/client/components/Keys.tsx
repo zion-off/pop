@@ -39,7 +39,7 @@ export function RevealedKeyPage({
     });
 
   return (
-    <div className="grid gap-6">
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6">
       <div className="grid min-h-11 grid-cols-[1fr_auto_1fr] items-center gap-2">
         <div />
         <h2 className="min-w-0 truncate text-center text-[17px] leading-none font-semibold text-ink">
@@ -70,8 +70,8 @@ export function RevealedKeyPage({
           </Button>
         }
       >
-        <div className="-mx-4 border-b border-hairline px-4 py-3.5">
-          <code className="block font-mono text-[14px] break-all select-all text-ink">
+        <div className="-mx-4 overflow-x-auto border-b border-hairline px-4 py-3.5">
+          <code className="block w-max font-mono text-[14px] whitespace-nowrap select-all text-ink">
             {revealed.key}
           </code>
         </div>
@@ -85,8 +85,8 @@ export function RevealedKeyPage({
           </Button>
         }
       >
-        <div className="-mx-4 border-b border-hairline px-4 py-3.5">
-          <pre className="overflow-x-auto font-mono text-[13px] leading-relaxed text-ink-secondary">
+        <div className="-mx-4 overflow-x-auto border-b border-hairline px-4 py-3.5">
+          <pre className="w-max font-mono text-[13px] leading-relaxed text-ink-secondary">
             {example}
           </pre>
         </div>

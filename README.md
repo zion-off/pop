@@ -1,6 +1,6 @@
 # pop
 
-Push notifications for my own iPhone. A Cloudflare Worker accepts `POST` requests and sends them to the installed web app as notifications.
+Push notifications for your iPhone. A Cloudflare Worker accepts `POST` requests and sends them to the installed web app as notifications.
 
 ## How it works
 

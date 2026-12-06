@@ -20,8 +20,8 @@ function Main({ onSignedOut }: { onSignedOut: () => void }) {
   }, []);
 
   return (
-    <div className="min-h-dvh bg-surface">
-      <main className="mx-auto grid max-w-lg gap-5 px-4 pt-[calc(1.75rem+env(safe-area-inset-top))] pb-[calc(6rem+env(safe-area-inset-bottom))]">
+    <div className="min-h-dvh overflow-x-clip bg-surface">
+      <main className="mx-auto grid max-w-lg grid-cols-[minmax(0,1fr)] gap-5 px-4 pt-[calc(1.75rem+env(safe-area-inset-top))] pb-[calc(6rem+env(safe-area-inset-bottom))]">
         <h1 className="sr-only">{ROUTE_LABELS[route]}</h1>
         <PushBanner />
         {route === 'notifications' && <NotificationsView />}

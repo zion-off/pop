@@ -220,12 +220,12 @@ type GroupSectionProps = {
 
 export function GroupSection({ title, headerAction, children }: GroupSectionProps) {
   return (
-    <section className="grid gap-1.5">
+    <section className="grid min-w-0 gap-1.5">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-[14px] font-medium text-ink-secondary">{title}</h2>
         {headerAction}
       </div>
-      <div className="-mx-4 border-t border-hairline px-4">{children}</div>
+      <div className="-mx-4 min-w-0 border-t border-hairline px-4">{children}</div>
     </section>
   );
 }
