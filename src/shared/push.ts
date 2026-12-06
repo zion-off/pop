@@ -7,5 +7,7 @@ export const pushPayloadSchema = z.object({
 });
 export type PushPayload = z.infer<typeof pushPayloadSchema>;
 
-export const SW_MESSAGE_TYPES = ['notification-received'] as const;
-export const swMessageSchema = z.object({ type: z.enum(SW_MESSAGE_TYPES) });
+// Posted by the service worker to open windows when a push arrives.
+export const swMessageSchema = z.object({ type: z.literal('notification-received') });
+export type SwMessage = z.infer<typeof swMessageSchema>;
+export const NOTIFICATION_RECEIVED: SwMessage = { type: 'notification-received' };

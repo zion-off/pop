@@ -1,0 +1,50 @@
+import { base64URLStringToBuffer } from '@simplewebauthn/browser';
+import { pushSubscriptionSchema } from '../../shared/schemas.ts';
+import { api } from '../api.ts';
+
+export type PushStatus = 'unsupported' | 'denied' | 'off' | 'on';
+
+function isSupported(): boolean {
+  return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+}
+
+async function currentSubscription(): Promise<PushSubscription | null> {
+  const registration = await navigator.serviceWorker.getRegistration();
+  return (await registration?.pushManager.getSubscription()) ?? null;
+}
+
+export async function readPushStatus(): Promise<PushStatus> {
+  if (!isSupported()) return 'unsupported';
+  if (Notification.permission === 'denied') return 'denied';
+  const subscription = await currentSubscription();
+  return Notification.permission === 'granted' && subscription !== null ? 'on' : 'off';
+}
+
+// Must run directly from a tap: iOS refuses permission prompts otherwise.
+export async function enablePush(vapidPublicKey: string): Promise<void> {
+  const permission = await Notification.requestPermission();
+  if (permission !== 'granted') throw new Error('Notifications were not allowed.');
+  const registration = await navigator.serviceWorker.getRegistration();
+  if (registration === undefined) throw new Error('The service worker is not running.');
+  const subscription = await registration.pushManager.subscribe({
+    userVisibleOnly: true,
+    applicationServerKey: base64URLStringToBuffer(vapidPublicKey),
+  });
+  await api.subscribe(pushSubscriptionSchema.parse(subscription.toJSON()));
+}
+
+export async function disablePush(): Promise<void> {
+  const subscription = await currentSubscription();
+  if (subscription === null) return;
+  await api.unsubscribe(subscription.endpoint);
+  await subscription.unsubscribe();
+}
+
+// Re-registers this device's subscription so the server never holds a stale one.
+export async function resyncPush(): Promise<void> {
+  if (!isSupported() || Notification.permission !== 'granted') return;
+  const subscription = await currentSubscription();
+  if (subscription !== null) {
+    await api.subscribe(pushSubscriptionSchema.parse(subscription.toJSON()));
+  }
+}

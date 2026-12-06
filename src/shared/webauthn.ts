@@ -27,7 +27,7 @@ export const registrationResponseSchema = z.object({
     clientDataJSON: base64UrlSchema,
     attestationObject: base64UrlSchema,
     authenticatorData: base64UrlSchema.optional(),
-    transports: z.array(transportSchema).optional(),
+    transports: z.array(z.string()).transform(parseTransports).optional(),
     publicKeyAlgorithm: z.number().optional(),
     publicKey: base64UrlSchema.optional(),
   }),
