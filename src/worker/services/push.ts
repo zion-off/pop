@@ -1,13 +1,18 @@
 import { buildPushPayload, type VapidKeys } from '@block65/webcrypto-web-push';
 import { LIMITS } from '../../shared/limits.ts';
 import type { PushPayload } from '../../shared/push.ts';
-import type { StoredSubscription, SubscriptionRepository } from '../repositories/subscriptions.ts';
+import type { StoredSubscription } from '../repositories/subscriptions.ts';
 
 const GONE_STATUSES: readonly number[] = [404, 410];
 const TTL_SECONDS = 24 * 60 * 60;
 
 export interface PushSender {
   send(payload: PushPayload): Promise<number>;
+}
+
+export interface SubscriptionStore {
+  list(): Promise<StoredSubscription[]>;
+  delete(endpoint: string): Promise<void>;
 }
 
 // The push service rejects payloads over about 4 KB, so long text is cut for the
@@ -28,12 +33,12 @@ function truncate(value: string, maxCharacters: number): string {
 }
 
 export class WebPushSender implements PushSender {
-  private readonly subscriptions: SubscriptionRepository;
+  private readonly subscriptions: SubscriptionStore;
   private readonly vapid: VapidKeys;
   private readonly transport: typeof fetch;
 
   constructor(
-    subscriptions: SubscriptionRepository,
+    subscriptions: SubscriptionStore,
     vapid: VapidKeys,
     transport: typeof fetch = fetch,
   ) {
