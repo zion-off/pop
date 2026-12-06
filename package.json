@@ -2,10 +2,14 @@
   "name": "pop",
   "private": true,
   "type": "module",
+  "bin": {
+    "pop": "src/cli/pop.ts"
+  },
   "packageManager": "pnpm@11.5.0",
   "scripts": {
     "dev": "vite",
-    "build": "vite build && vite build --config vite.sw.config.ts",
+    "build": "vite build && vite build --config vite.sw.config.ts && pnpm build:cli",
+    "build:cli": "esbuild src/cli/pop.ts --bundle --platform=node --target=node18 --format=cjs --outfile=dist/client/pop",
     "keygen": "node scripts/keygen.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -32,6 +36,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "esbuild": "^0.28.2",
     "prettier": "^3.10.2",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",

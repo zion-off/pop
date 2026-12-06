@@ -5,6 +5,13 @@
     "types": ["node", "vite/client"],
     "jsx": "react-jsx"
   },
-  "include": ["src/client", "src/shared", "scripts", "vite.config.ts", "vite.sw.config.ts"],
+  "include": [
+    "src/client",
+    "src/shared",
+    "src/cli",
+    "scripts",
+    "vite.config.ts",
+    "vite.sw.config.ts"
+  ],
   "exclude": ["src/client/sw.ts"]
 }
