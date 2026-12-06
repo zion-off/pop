@@ -5,9 +5,10 @@
   "packageManager": "pnpm@11.5.0",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && vite build --config vite.sw.config.ts",
     "keygen": "node scripts/keygen.ts",
-    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.worker.json",
+    "icons": "node scripts/icons.ts",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.worker.json && tsc -p tsconfig.sw.json",
     "test": "node --test test/*.test.ts"
   },
   "dependencies": {
