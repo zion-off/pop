@@ -33,7 +33,7 @@ export function RetentionInput({ label, value, allowDefault, defaultDays, onSave
   };
 
   return (
-    <form onSubmit={submit} className="grid gap-2">
+    <form onSubmit={submit} className="relative grid gap-2">
       <div className="flex items-center justify-between gap-3">
         <label htmlFor={inputId} className="text-[15px] text-ink">
           {label}
@@ -51,21 +51,24 @@ export function RetentionInput({ label, value, allowDefault, defaultDays, onSave
             className={`w-14 bg-transparent py-0.5 text-right text-[16px] caret-accent tabular-nums outline-none placeholder:text-ink-tertiary ${validationError !== undefined ? 'text-danger' : 'text-ink'}`}
           />
           <span className="text-[15px] text-ink-secondary">days</span>
-          {!unchanged && (
-            <Button
-              type="submit"
-              variant="ghost"
-              size="sm"
-              loading={action.pending}
-              disabled={parsed === undefined}
-            >
-              Save
-            </Button>
-          )}
+          <Button
+            type="submit"
+            variant="ghost"
+            size="sm"
+            loading={action.pending}
+            disabled={parsed === undefined}
+            className={unchanged ? 'invisible' : ''}
+            aria-hidden={unchanged}
+            tabIndex={unchanged ? -1 : undefined}
+          >
+            Save
+          </Button>
         </div>
       </div>
       {validationError !== undefined && (
-        <p className="text-[13px] text-danger">{validationError}</p>
+        <p className="absolute top-full right-0 mt-0.5 text-[12px] leading-none text-danger">
+          {validationError}
+        </p>
       )}
       <ErrorBanner message={action.error} />
     </form>
