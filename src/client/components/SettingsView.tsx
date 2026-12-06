@@ -44,48 +44,60 @@ function PushSection() {
 
   return (
     <GroupSection title="Notifications on this device" headerAction={statusIndicator}>
-      <div className="grid gap-3 py-3.5">
-        {push.status === null && (
-          <div role="status" aria-label="Checking push status" className="grid gap-1.5 py-0.5">
-            <SkeletonBar width="80%" height={14} />
-            <SkeletonBar width="55%" height={14} />
-          </div>
-        )}
-        {push.status === 'unsupported' && (
-          <p className="text-[14px] text-ink-secondary">
-            This browser cannot receive push notifications. Open from your Home Screen.
-          </p>
-        )}
-        {push.status === 'denied' && (
-          <p className="text-[14px] text-ink-secondary">
-            Notifications are blocked in system settings.
-          </p>
-        )}
-        {push.status === 'off' && (
-          <div className="flex">
-            <Button
-              variant="primary"
-              loading={push.pending}
-              disabled={!push.ready}
-              onClick={push.enable}
-            >
-              Enable notifications
-            </Button>
-          </div>
-        )}
-        {push.status === 'on' && (
-          <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" loading={push.pending} onClick={push.sendTest}>
-              Send test
-            </Button>
-            <Button variant="destructive" disabled={push.pending} onClick={push.disable}>
-              Turn off
-            </Button>
-          </div>
-        )}
-        <InfoBanner message={push.result} />
-        <ErrorBanner message={push.error} />
-      </div>
+      {push.status === null && (
+        <div role="status" aria-label="Checking push status" className="grid gap-1.5 py-3.5">
+          <SkeletonBar width="80%" height={14} />
+          <SkeletonBar width="55%" height={14} />
+        </div>
+      )}
+      {push.status === 'unsupported' && (
+        <p className="py-3.5 text-[14px] text-ink-secondary">
+          This browser cannot receive push notifications. Open from your Home Screen.
+        </p>
+      )}
+      {push.status === 'denied' && (
+        <p className="py-3.5 text-[14px] text-ink-secondary">
+          Notifications are blocked in system settings.
+        </p>
+      )}
+      {push.status === 'off' && (
+        <div className="-mx-4">
+          <button
+            type="button"
+            disabled={!push.ready || push.pending}
+            onClick={push.enable}
+            className="flex min-h-11 w-full items-center px-4 py-3 text-left text-[15px] font-medium text-accent active:bg-tint disabled:opacity-40"
+          >
+            Enable notifications
+          </button>
+        </div>
+      )}
+      {push.status === 'on' && (
+        <div className="-mx-4 divide-y divide-hairline">
+          <button
+            type="button"
+            disabled={push.pending}
+            onClick={push.sendTest}
+            className="flex min-h-11 w-full items-center px-4 py-3 text-left text-[15px] font-medium text-accent active:bg-tint disabled:opacity-40"
+          >
+            Send test
+          </button>
+          <button
+            type="button"
+            disabled={push.pending}
+            onClick={push.disable}
+            className="flex min-h-11 w-full items-center px-4 py-3 text-left text-[15px] font-medium text-danger active:bg-tint disabled:opacity-40"
+          >
+            Turn off
+          </button>
+        </div>
+      )}
+      {(push.result !== null || push.error !== null) && (
+        <div className="grid gap-2 border-t border-hairline py-3">
+          <InfoBanner message={push.result} />
+          <ErrorBanner message={push.error} />
+        </div>
+      )}
     </GroupSection>
   );
 }

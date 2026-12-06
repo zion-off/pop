@@ -2,8 +2,6 @@ import { useId, useState, type ComponentPropsWithoutRef, type ReactNode } from '
 import {
   ArrowClockwiseIcon,
   CaretLeftIcon,
-  CheckIcon,
-  CopyIcon,
   EyeIcon,
   EyeSlashIcon,
   InfoIcon,
@@ -185,31 +183,6 @@ export function StatusDot({ tone, label }: { tone: StatusTone; label: string }) 
       <span aria-hidden="true" className={`size-2 rounded-full ${DOT_CLASSES[tone]}`} />
       {label}
     </span>
-  );
-}
-
-export function CopyBox({ text }: { text: string }) {
-  const [copied, setCopied] = useState(false);
-
-  const copy = () => {
-    void navigator.clipboard.writeText(text).then(() => {
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
-    });
-  };
-
-  return (
-    <div className="flex items-center justify-between gap-2 rounded-lg border border-hairline bg-surface-subtle py-0.5 pr-0.5 pl-3">
-      <code className="min-w-0 truncate font-mono text-[13px] text-ink">{text}</code>
-      <button
-        type="button"
-        aria-label={copied ? 'Copied' : 'Copy'}
-        onClick={copy}
-        className="inline-flex size-11 shrink-0 items-center justify-center rounded-md text-accent active:opacity-60"
-      >
-        {copied ? <CheckIcon size={18} /> : <CopyIcon size={18} />}
-      </button>
-    </div>
   );
 }
 

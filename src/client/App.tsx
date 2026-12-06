@@ -21,7 +21,7 @@ function Main({ onSignedOut }: { onSignedOut: () => void }) {
 
   return (
     <div className="min-h-dvh bg-surface">
-      <main className="mx-auto grid max-w-lg gap-5 px-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-[calc(6rem+env(safe-area-inset-bottom))]">
+      <main className="mx-auto grid max-w-lg gap-5 px-4 pt-[calc(1.75rem+env(safe-area-inset-top))] pb-[calc(6rem+env(safe-area-inset-bottom))]">
         <h1 className="sr-only">{ROUTE_LABELS[route]}</h1>
         <PushBanner />
         {route === 'notifications' && <NotificationsView />}
@@ -53,7 +53,7 @@ export function App() {
   if (state.data === null) {
     return (
       <div className="min-h-dvh bg-surface">
-        <main className="mx-auto grid max-w-lg gap-5 px-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-[calc(6rem+env(safe-area-inset-bottom))]">
+        <main className="mx-auto grid max-w-lg gap-5 px-4 pt-[calc(1.75rem+env(safe-area-inset-top))] pb-[calc(6rem+env(safe-area-inset-bottom))]">
           <div className="grid gap-4">
             <div className="flex min-h-10 items-center justify-between gap-2" aria-hidden="true">
               <div className="h-9 w-40 rounded-lg bg-surface-subtle" />

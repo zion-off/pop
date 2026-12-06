@@ -1,19 +1,15 @@
 import { useState } from 'react';
-import {
-  CaretDownIcon,
-  CaretRightIcon,
-  CheckIcon,
-  CopyIcon,
-  WarningIcon,
-} from '@phosphor-icons/react';
+import { CaretDownIcon, CaretRightIcon } from '@phosphor-icons/react';
 import { api } from '../api.ts';
 import type { Channel } from '../../shared/schemas.ts';
 import { useAction } from '../hooks.ts';
 import { formatTime } from '../lib/format.ts';
 import { SwipeableRow } from './SwipeableRow.tsx';
-import { Button, CopyBox, ErrorBanner, GroupSection, StatusDot } from './ui.tsx';
+import { Button, ErrorBanner, GroupSection, StatusDot } from './ui.tsx';
 
 export type RevealedKey = { channelName: string; key: string };
+
+type CopyTarget = 'key' | 'curl';
 
 function curlExample(key: string): string {
   return [
@@ -24,66 +20,80 @@ function curlExample(key: string): string {
   ].join('\n');
 }
 
-export function RevealedKeyPanel({
+export function RevealedKeyPage({
   revealed,
   onDismiss,
 }: {
   revealed: RevealedKey;
   onDismiss: () => void;
 }) {
-  const [showCurl, setShowCurl] = useState(false);
-  const [copiedCurl, setCopiedCurl] = useState(false);
+  const [copied, setCopied] = useState<CopyTarget | null>(null);
   const action = useAction();
   const example = curlExample(revealed.key);
 
-  const copyCurl = () =>
+  const copy = (target: CopyTarget, text: string) =>
     void action.run(async () => {
-      await navigator.clipboard.writeText(example);
-      setCopiedCurl(true);
+      await navigator.clipboard.writeText(text);
+      setCopied(target);
+      window.setTimeout(() => setCopied((current) => (current === target ? null : current)), 1800);
     });
 
   return (
-    <section
-      aria-label="New API key"
-      className="-mx-4 grid gap-3.5 border-y border-hairline bg-surface-subtle px-4 py-4"
-    >
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-[16px] font-semibold text-ink">New key for {revealed.channelName}</h2>
-        <Button variant="ghost" size="sm" onClick={onDismiss}>
-          Done
-        </Button>
+    <div className="grid gap-6">
+      <div className="grid min-h-11 grid-cols-[1fr_auto_1fr] items-center gap-2">
+        <div />
+        <h2 className="min-w-0 truncate text-center text-[17px] leading-none font-semibold text-ink">
+          New key
+        </h2>
+        <div className="-mr-3.5 flex justify-end">
+          <Button variant="ghost" size="lg" onClick={onDismiss}>
+            Done
+          </Button>
+        </div>
       </div>
-      <div className="flex items-start gap-2 rounded-lg bg-warning-tint px-3 py-2 text-[13px] text-ink">
-        <WarningIcon size={16} weight="fill" className="mt-0.5 shrink-0 text-warning" />
-        <span>Copy this key now. It will not be shown again.</span>
-      </div>
-      <CopyBox text={revealed.key} />
-      <div className="grid gap-2">
-        <button
-          type="button"
-          aria-expanded={showCurl}
-          onClick={() => setShowCurl((open) => !open)}
-          className="flex min-h-10 items-center gap-1.5 py-2 text-left text-[13px] text-ink-secondary active:opacity-60"
-        >
-          {showCurl ? <CaretDownIcon size={14} /> : <CaretRightIcon size={14} />}
-          <span>Example curl command</span>
-        </button>
-        {showCurl && (
-          <div className="grid gap-2">
-            <pre className="overflow-x-auto rounded-lg border border-hairline bg-surface px-3.5 py-2.5 font-mono text-[13px] text-ink">
-              {example}
-            </pre>
-            <div className="flex justify-end">
-              <Button variant="ghost" size="sm" onClick={copyCurl}>
-                {copiedCurl ? <CheckIcon size={15} /> : <CopyIcon size={15} />}
-                {copiedCurl ? 'Copied' : 'Copy command'}
-              </Button>
-            </div>
-          </div>
-        )}
-      </div>
+
+      <p className="text-[14px] text-ink-secondary">
+        Copy this key for <span className="font-medium text-ink">{revealed.channelName}</span> now.
+        It will not be shown again.
+      </p>
+
+      <GroupSection
+        title="API key"
+        headerAction={
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => copy('key', revealed.key)}
+            className="-mr-3"
+          >
+            {copied === 'key' ? 'Copied' : 'Copy'}
+          </Button>
+        }
+      >
+        <div className="-mx-4 border-b border-hairline px-4 py-3.5">
+          <code className="block font-mono text-[14px] break-all select-all text-ink">
+            {revealed.key}
+          </code>
+        </div>
+      </GroupSection>
+
+      <GroupSection
+        title="Example"
+        headerAction={
+          <Button variant="ghost" size="sm" onClick={() => copy('curl', example)} className="-mr-3">
+            {copied === 'curl' ? 'Copied' : 'Copy'}
+          </Button>
+        }
+      >
+        <div className="-mx-4 border-b border-hairline px-4 py-3.5">
+          <pre className="overflow-x-auto font-mono text-[13px] leading-relaxed text-ink-secondary">
+            {example}
+          </pre>
+        </div>
+      </GroupSection>
+
       <ErrorBanner message={action.error} />
-    </section>
+    </div>
   );
 }
 

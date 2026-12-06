@@ -5,7 +5,7 @@ import { LIMITS } from '../../shared/limits.ts';
 import type { Channel } from '../../shared/schemas.ts';
 import { channelsLoader, configLoader, useAction, useResource } from '../hooks.ts';
 import { pluralize } from '../lib/format.ts';
-import { KeyList, RevealedKeyPanel, type RevealedKey } from './Keys.tsx';
+import { KeyList, RevealedKeyPage, type RevealedKey } from './Keys.tsx';
 import { RetentionInput } from './RetentionInput.tsx';
 import {
   Button,
@@ -257,6 +257,10 @@ export function ChannelsView() {
   const findChannel = (id: string) =>
     channels.data?.channels.find((channel) => channel.id === id) ?? null;
 
+  if (revealed !== null) {
+    return <RevealedKeyPage revealed={revealed} onDismiss={() => setRevealed(null)} />;
+  }
+
   if (screen.view === 'create') {
     return (
       <NewChannelPage
@@ -291,29 +295,20 @@ export function ChannelsView() {
     const channel = findChannel(screen.channelId);
     if (channel !== null) {
       return (
-        <div className="grid gap-4">
-          {revealed !== null && (
-            <RevealedKeyPanel revealed={revealed} onDismiss={() => setRevealed(null)} />
-          )}
-          <ChannelDetail
-            channel={channel}
-            defaultDays={defaultRetentionDays}
-            onBack={() => setScreen({ view: 'list' })}
-            onRename={() => setScreen({ view: 'rename', channelId: channel.id })}
-            onChanged={reload}
-            onKeyIssued={setRevealed}
-          />
-        </div>
+        <ChannelDetail
+          channel={channel}
+          defaultDays={defaultRetentionDays}
+          onBack={() => setScreen({ view: 'list' })}
+          onRename={() => setScreen({ view: 'rename', channelId: channel.id })}
+          onChanged={reload}
+          onKeyIssued={setRevealed}
+        />
       );
     }
   }
 
   return (
     <div className="grid gap-4">
-      {revealed !== null && (
-        <RevealedKeyPanel revealed={revealed} onDismiss={() => setRevealed(null)} />
-      )}
-
       <div className="-mr-3 flex justify-end">
         <Button variant="ghost" size="sm" onClick={() => setScreen({ view: 'create' })}>
           New channel
