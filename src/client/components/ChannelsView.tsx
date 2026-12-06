@@ -1,5 +1,5 @@
 import { useId, useState, type FormEvent } from 'react';
-import { CaretRightIcon } from '@phosphor-icons/react';
+import { CaretRightIcon, PlusIcon } from '@phosphor-icons/react';
 import { api } from '../api.ts';
 import { LIMITS } from '../../shared/limits.ts';
 import type { Channel } from '../../shared/schemas.ts';
@@ -225,8 +225,15 @@ export function ChannelsView() {
       <div className="grid gap-4">
         <div className="flex min-h-11 items-center justify-between gap-2">
           <h1 className="text-[22px] leading-none font-bold tracking-tight text-ink">Channels</h1>
-          <Button variant="ghost" size="sm" disabled className="-mr-3">
-            New channel
+          <Button
+            variant="ghost"
+            size="sm"
+            iconOnly
+            aria-label="New channel"
+            disabled
+            className="-mr-2.5"
+          >
+            <PlusIcon size={20} />
           </Button>
         </div>
         <ChannelListSkeleton />
@@ -295,10 +302,12 @@ export function ChannelsView() {
         <Button
           variant="ghost"
           size="sm"
+          iconOnly
+          aria-label="New channel"
           onClick={() => setScreen({ view: 'create' })}
-          className="-mr-3"
+          className="-mr-2.5"
         >
-          New channel
+          <PlusIcon size={20} />
         </Button>
       </div>
 
