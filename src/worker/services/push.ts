@@ -37,11 +37,7 @@ export class WebPushSender implements PushSender {
   private readonly vapid: VapidKeys;
   private readonly transport: typeof fetch;
 
-  constructor(
-    subscriptions: SubscriptionStore,
-    vapid: VapidKeys,
-    transport: typeof fetch = fetch,
-  ) {
+  constructor(subscriptions: SubscriptionStore, vapid: VapidKeys, transport: typeof fetch = fetch) {
     this.subscriptions = subscriptions;
     this.vapid = vapid;
     this.transport = transport;

@@ -4,7 +4,11 @@ import { describe, it } from 'node:test';
 import type { VapidKeys } from '@block65/webcrypto-web-push';
 import { LIMITS } from '../src/shared/limits.ts';
 import type { StoredSubscription } from '../src/worker/repositories/subscriptions.ts';
-import { toPushPayload, WebPushSender, type SubscriptionStore } from '../src/worker/services/push.ts';
+import {
+  toPushPayload,
+  WebPushSender,
+  type SubscriptionStore,
+} from '../src/worker/services/push.ts';
 
 const PAYLOAD = { title: 'Build', message: 'Done', channel: 'ci' };
 

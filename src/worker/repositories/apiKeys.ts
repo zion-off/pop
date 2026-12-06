@@ -52,7 +52,9 @@ export class ApiKeyRepository {
   async countActive(channelId: string): Promise<number> {
     const row = await queryFirst(
       this.db
-        .prepare('SELECT COUNT(*) AS total FROM api_keys WHERE channel_id = ? AND revoked_at IS NULL')
+        .prepare(
+          'SELECT COUNT(*) AS total FROM api_keys WHERE channel_id = ? AND revoked_at IS NULL',
+        )
         .bind(channelId),
       countSchema,
     );

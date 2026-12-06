@@ -27,7 +27,9 @@ function parseMode(args: readonly string[]): Mode {
 }
 
 function toBase64Url(bytes: ArrayBuffer | Uint8Array): string {
-  return Buffer.from(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)).toString('base64url');
+  return Buffer.from(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)).toString(
+    'base64url',
+  );
 }
 
 async function generateSecrets(): Promise<Secrets> {
@@ -44,7 +46,8 @@ async function generateSecrets(): Promise<Secrets> {
 }
 
 function writeDevVars(secrets: Secrets): void {
-  if (existsSync(DEV_VARS_PATH)) throw new Error('.dev.vars already exists. Delete it to regenerate.');
+  if (existsSync(DEV_VARS_PATH))
+    throw new Error('.dev.vars already exists. Delete it to regenerate.');
   writeFileSync(
     DEV_VARS_PATH,
     [
@@ -60,7 +63,18 @@ function writeDevVars(secrets: Secrets): void {
 function putParameter(name: string, value: string, type: 'String' | 'SecureString'): void {
   const result = spawnSync(
     'aws',
-    ['ssm', 'put-parameter', '--region', SSM_REGION, '--type', type, '--name', `${SSM_PREFIX}/${name}`, '--value', value],
+    [
+      'ssm',
+      'put-parameter',
+      '--region',
+      SSM_REGION,
+      '--type',
+      type,
+      '--name',
+      `${SSM_PREFIX}/${name}`,
+      '--value',
+      value,
+    ],
     { stdio: ['ignore', 'ignore', 'inherit'] },
   );
   if (result.status !== 0) throw new Error(`Could not store ${name}`);

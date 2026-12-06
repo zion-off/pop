@@ -65,7 +65,9 @@ export class CredentialRepository {
   }
 
   async updateCounter(id: string, counter: number): Promise<void> {
-    await execute(this.db.prepare('UPDATE credentials SET counter = ? WHERE id = ?').bind(counter, id));
+    await execute(
+      this.db.prepare('UPDATE credentials SET counter = ? WHERE id = ?').bind(counter, id),
+    );
   }
 
   // The last passkey is never deleted, which would lock the owner out.

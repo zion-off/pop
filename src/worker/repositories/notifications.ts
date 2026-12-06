@@ -59,17 +59,27 @@ export class NotificationRepository {
              AND ${notExpired('?3', '?4')}
            ORDER BY n.id DESC LIMIT ?5`,
         )
-        .bind(query.channelId, query.before, query.now, query.defaultRetentionDays, query.limit + 1),
+        .bind(
+          query.channelId,
+          query.before,
+          query.now,
+          query.defaultRetentionDays,
+          query.limit + 1,
+        ),
       storedNotificationSchema,
     );
   }
 
   async delete(id: number): Promise<boolean> {
-    return (await execute(this.db.prepare('DELETE FROM notifications WHERE id = ?').bind(id))) === 1;
+    return (
+      (await execute(this.db.prepare('DELETE FROM notifications WHERE id = ?').bind(id))) === 1
+    );
   }
 
   clearChannel(channelId: string): Promise<number> {
-    return execute(this.db.prepare('DELETE FROM notifications WHERE channel_id = ?').bind(channelId));
+    return execute(
+      this.db.prepare('DELETE FROM notifications WHERE channel_id = ?').bind(channelId),
+    );
   }
 
   deleteExpired(now: number, defaultRetentionDays: number): Promise<number> {

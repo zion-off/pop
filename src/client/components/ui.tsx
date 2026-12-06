@@ -1,7 +1,11 @@
 import type { ReactNode } from 'react';
 
 export function ErrorText({ message }: { message: string | null }) {
-  return message === null ? null : <p role="alert" className="error">{message}</p>;
+  return message === null ? null : (
+    <p role="alert" className="error">
+      {message}
+    </p>
+  );
 }
 
 export function Section({ title, children }: { title: string; children: ReactNode }) {

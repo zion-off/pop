@@ -117,7 +117,8 @@ export class WebAuthnService {
 
   async finishLogin(challengeId: string, response: AuthenticationResponse): Promise<void> {
     const challenge = await this.takeChallenge(challengeId);
-    if (challenge.kind !== 'login') throw new HttpError(400, 'Challenge does not match this request');
+    if (challenge.kind !== 'login')
+      throw new HttpError(400, 'Challenge does not match this request');
 
     const credential = await this.credentials.find(response.id);
     if (credential === null) throw new HttpError(401, 'Unknown passkey');

@@ -85,8 +85,7 @@ export const api = {
   removePasskey: (id: string) => call(okSchema, 'DELETE', `/passkeys/${encodeURIComponent(id)}`),
 
   channels: () => call(channelsResponseSchema, 'GET', '/channels'),
-  createChannel: (name: string) =>
-    call(createChannelResponseSchema, 'POST', '/channels', { name }),
+  createChannel: (name: string) => call(createChannelResponseSchema, 'POST', '/channels', { name }),
   updateChannel: (id: string, changes: { name?: string; retentionDays?: number | null }) =>
     call(z.object({ channel: channelSchema }), 'PATCH', `/channels/${id}`, changes),
   deleteChannel: (id: string) => call(okSchema, 'DELETE', `/channels/${id}`),

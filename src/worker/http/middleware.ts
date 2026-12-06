@@ -18,7 +18,10 @@ export const withContainer = createMiddleware<AppEnv>(async (c, next) => {
 // Cookies are SameSite=Strict already. Requiring the exact origin on writes
 // closes the remaining cross-site paths.
 export const requireSameOrigin = createMiddleware<AppEnv>(async (c, next) => {
-  if (!SAFE_METHODS.includes(c.req.method) && c.req.header('Origin') !== c.var.container.config.ORIGIN) {
+  if (
+    !SAFE_METHODS.includes(c.req.method) &&
+    c.req.header('Origin') !== c.var.container.config.ORIGIN
+  ) {
     throw new HttpError(403, 'Cross-origin request blocked');
   }
   await next();

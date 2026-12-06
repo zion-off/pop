@@ -34,6 +34,8 @@ export class SubscriptionRepository {
   }
 
   async delete(endpoint: string): Promise<void> {
-    await execute(this.db.prepare('DELETE FROM push_subscriptions WHERE endpoint = ?').bind(endpoint));
+    await execute(
+      this.db.prepare('DELETE FROM push_subscriptions WHERE endpoint = ?').bind(endpoint),
+    );
   }
 }

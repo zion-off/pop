@@ -58,7 +58,12 @@ export function App() {
       </main>
     );
   }
-  if (state.data === null) return <main><p>Loading…</p></main>;
+  if (state.data === null)
+    return (
+      <main>
+        <p>Loading…</p>
+      </main>
+    );
   if (!state.data.authenticated) {
     return <SignIn registered={state.data.registered} onAuthenticated={reload} />;
   }

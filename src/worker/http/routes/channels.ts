@@ -1,8 +1,5 @@
 import { Hono } from 'hono';
-import {
-  createChannelBodySchema,
-  updateChannelBodySchema,
-} from '../../../shared/schemas.ts';
+import { createChannelBodySchema, updateChannelBodySchema } from '../../../shared/schemas.ts';
 import type { AppEnv } from '../env.ts';
 import { stringIdParamSchema, validate } from '../validate.ts';
 
@@ -23,9 +20,9 @@ channelRoutes.patch(
   validate('json', updateChannelBodySchema),
   async (c) => {
     const { name, retentionDays } = c.req.valid('json');
-    return c.json(
-      { channel: await c.var.container.channels.update(c.req.valid('param').id, name, retentionDays) },
-    );
+    return c.json({
+      channel: await c.var.container.channels.update(c.req.valid('param').id, name, retentionDays),
+    });
   },
 );
 
