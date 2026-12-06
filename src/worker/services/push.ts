@@ -1,0 +1,76 @@
+import { buildPushPayload, type VapidKeys } from '@block65/webcrypto-web-push';
+import { LIMITS } from '../../shared/limits.ts';
+import type { PushPayload } from '../../shared/push.ts';
+import type { StoredSubscription, SubscriptionRepository } from '../repositories/subscriptions.ts';
+
+const GONE_STATUSES: readonly number[] = [404, 410];
+const TTL_SECONDS = 24 * 60 * 60;
+
+export interface PushSender {
+  send(payload: PushPayload): Promise<number>;
+}
+
+// The push service rejects payloads over about 4 KB, so long text is cut for the
+// push only. The stored notification keeps the full text.
+export function toPushPayload(payload: PushPayload): PushPayload {
+  return {
+    title: truncate(payload.title, LIMITS.pushTitle),
+    message: truncate(payload.message, LIMITS.pushMessage),
+    channel: payload.channel,
+  };
+}
+
+function truncate(value: string, maxCharacters: number): string {
+  const characters = Array.from(value);
+  return characters.length <= maxCharacters
+    ? value
+    : `${characters.slice(0, maxCharacters - 1).join('')}…`;
+}
+
+export class WebPushSender implements PushSender {
+  private readonly subscriptions: SubscriptionRepository;
+  private readonly vapid: VapidKeys;
+  private readonly transport: typeof fetch;
+
+  constructor(
+    subscriptions: SubscriptionRepository,
+    vapid: VapidKeys,
+    transport: typeof fetch = fetch,
+  ) {
+    this.subscriptions = subscriptions;
+    this.vapid = vapid;
+    this.transport = transport;
+  }
+
+  // Returns how many devices the push service accepted the message for.
+  async send(payload: PushPayload): Promise<number> {
+    const body = JSON.stringify(toPushPayload(payload));
+    const targets = await this.subscriptions.list();
+    const outcomes = await Promise.all(targets.map((target) => this.deliver(target, body)));
+    return outcomes.filter(Boolean).length;
+  }
+
+  private async deliver(target: StoredSubscription, body: string): Promise<boolean> {
+    try {
+      const request = await buildPushPayload(
+        { data: body, options: { ttl: TTL_SECONDS, urgency: 'high' } },
+        {
+          endpoint: target.endpoint,
+          expirationTime: null,
+          keys: { p256dh: target.p256dh, auth: target.auth },
+        },
+        this.vapid,
+      );
+      const response = await this.transport(target.endpoint, request);
+      if (GONE_STATUSES.includes(response.status)) {
+        await this.subscriptions.delete(target.endpoint);
+        return false;
+      }
+      if (!response.ok) console.error('push rejected', response.status);
+      return response.ok;
+    } catch (error) {
+      console.error('push failed', error instanceof Error ? error.message : 'unknown error');
+      return false;
+    }
+  }
+}

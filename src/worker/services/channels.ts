@@ -1,0 +1,64 @@
+import { LIMITS } from '../../shared/limits.ts';
+import type { Channel } from '../../shared/schemas.ts';
+import { HttpError } from '../errors.ts';
+import type { ChannelRepository } from '../repositories/channels.ts';
+import type { ApiKeyService, IssuedKey } from './apiKeys.ts';
+
+export class ChannelService {
+  private readonly channels: ChannelRepository;
+  private readonly keys: ApiKeyService;
+
+  constructor(channels: ChannelRepository, keys: ApiKeyService) {
+    this.channels = channels;
+    this.keys = keys;
+  }
+
+  async list(): Promise<Channel[]> {
+    const [rows, keys] = await Promise.all([this.channels.list(), this.keys.groupedByChannel()]);
+    return rows.map((row) => ({ ...row, keys: keys.get(row.id) ?? [] }));
+  }
+
+  async create(
+    name: string,
+    retentionDays: number | null,
+  ): Promise<{ channel: Channel; key: IssuedKey }> {
+    if ((await this.channels.count()) >= LIMITS.maxChannels) {
+      throw new HttpError(409, `At most ${LIMITS.maxChannels} channels are allowed`);
+    }
+    const id = crypto.randomUUID();
+    if (!(await this.channels.create({ id, name, retentionDays, createdAt: Date.now() }))) {
+      throw new HttpError(409, 'A channel with that name already exists');
+    }
+    const key = await this.keys.issue(id);
+    return { channel: await this.get(id), key };
+  }
+
+  async update(
+    id: string,
+    name: string | undefined,
+    retentionDays: number | null | undefined,
+  ): Promise<Channel> {
+    const current = await this.get(id);
+    const nextRetention = retentionDays === undefined ? current.retentionDays : retentionDays;
+    if (!(await this.channels.update(id, name ?? current.name, nextRetention))) {
+      throw new HttpError(409, 'A channel with that name already exists');
+    }
+    return this.get(id);
+  }
+
+  async remove(id: string): Promise<void> {
+    if (!(await this.channels.delete(id))) throw new HttpError(404, 'Channel not found');
+  }
+
+  async createKey(channelId: string): Promise<IssuedKey> {
+    await this.get(channelId);
+    return this.keys.issue(channelId);
+  }
+
+  private async get(id: string): Promise<Channel> {
+    const row = await this.channels.find(id);
+    if (row === null) throw new HttpError(404, 'Channel not found');
+    const keys = await this.keys.groupedByChannel();
+    return { ...row, keys: keys.get(id) ?? [] };
+  }
+}

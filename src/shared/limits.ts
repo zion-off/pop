@@ -5,6 +5,9 @@ export const LIMITS = {
   maxRetentionDays: 3650,
   maxChannels: 50,
   maxActiveKeysPerChannel: 10,
+  pageSize: 30,
+  pushTitle: 100,
+  pushMessage: 700,
 } as const;
 
 export const DEFAULT_RETENTION_DAYS = 30;

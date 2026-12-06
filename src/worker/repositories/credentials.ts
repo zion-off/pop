@@ -1,8 +1,6 @@
 import { z } from 'zod';
-import { transportSchema } from '../../shared/webauthn.ts';
+import { parseTransports, type Transport } from '../../shared/webauthn.ts';
 import { execute, queryAll, queryFirst } from '../db/query.ts';
-
-type Transport = z.infer<typeof transportSchema>;
 
 export type StoredCredential = {
   id: string;
@@ -12,18 +10,11 @@ export type StoredCredential = {
   createdAt: number;
 };
 
-function decodeTransports(value: string): Transport[] {
-  return value.split(',').flatMap((part) => {
-    const parsed = transportSchema.safeParse(part);
-    return parsed.success ? [parsed.data] : [];
-  });
-}
-
 const credentialRowSchema = z.object({
   id: z.string(),
   publicKey: z.string(),
   counter: z.number().int(),
-  transports: z.string().transform(decodeTransports),
+  transports: z.string().transform((value) => parseTransports(value.split(','))),
   createdAt: z.number().int(),
 });
 

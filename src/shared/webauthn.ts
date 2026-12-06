@@ -110,3 +110,13 @@ export const loginOptionsResponseSchema = z.object({
   challengeId: z.string(),
   options: requestOptionsSchema,
 });
+
+export type Transport = z.infer<typeof transportSchema>;
+
+// Keeps the transports this app knows and drops the rest.
+export function parseTransports(values: readonly string[]): Transport[] {
+  return values.flatMap((value) => {
+    const parsed = transportSchema.safeParse(value);
+    return parsed.success ? [parsed.data] : [];
+  });
+}
