@@ -1,7 +1,11 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { IconContext } from '@phosphor-icons/react';
 import { App } from './App.tsx';
+import { initColorMode } from './lib/theme.ts';
 import './styles.css';
+
+initColorMode();
 
 // The service worker is bundled at build time, so it only exists in production builds.
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
@@ -15,6 +19,8 @@ if (root === null) throw new Error('Missing #root element');
 
 createRoot(root).render(
   <StrictMode>
-    <App />
+    <IconContext.Provider value={{ weight: 'bold' }}>
+      <App />
+    </IconContext.Provider>
   </StrictMode>,
 );

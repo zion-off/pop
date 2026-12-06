@@ -1,9 +1,29 @@
 import { useState } from 'react';
+import { ArrowClockwiseIcon, CaretRightIcon } from '@phosphor-icons/react';
 import { api } from '../api.ts';
 import type { PagedNotifications } from '../hooks.ts';
-import { useResource, usePagedNotifications, useAction, useRefreshTriggers } from '../hooks.ts';
-import { formatTime, pluralize } from '../lib/format.ts';
-import { ErrorText, LoadFailure } from './ui.tsx';
+import {
+  channelsLoader,
+  navigateToRoute,
+  useAction,
+  usePagedNotifications,
+  useRefreshTriggers,
+  useResource,
+} from '../hooks.ts';
+import { formatTime } from '../lib/format.ts';
+import { SwipeableRow } from './SwipeableRow.tsx';
+import {
+  Button,
+  ChannelListSkeleton,
+  EmptyState,
+  ErrorBanner,
+  InlineConfirm,
+  LoadFailure,
+  NotificationListSkeleton,
+  NotificationSkeletonRows,
+  SegmentedControl,
+  SubpageHeader,
+} from './ui.tsx';
 
 const GROUPINGS = ['all', 'channels'] as const;
 type Grouping = (typeof GROUPINGS)[number];
@@ -12,6 +32,11 @@ const GROUPING_LABELS: Record<Grouping, string> = {
   all: 'All',
   channels: 'By channel',
 };
+
+const GROUPING_OPTIONS = GROUPINGS.map((value) => ({
+  value,
+  label: GROUPING_LABELS[value],
+}));
 
 type SelectedChannel = { id: string; name: string };
 
@@ -23,41 +48,78 @@ function NotificationItems({
   showChannel: boolean;
 }) {
   const action = useAction();
+  const [expandedId, setExpandedId] = useState<number | null>(null);
+  const [swipedId, setSwipedId] = useState<number | null>(null);
 
   if (paged.error !== null && paged.items.length === 0) {
     return <LoadFailure error={paged.error} onRetry={paged.refresh} />;
   }
-  if (!paged.loading && paged.items.length === 0) return <p>No notifications.</p>;
+  if (paged.loading && paged.items.length === 0) {
+    return <NotificationListSkeleton />;
+  }
+  if (!paged.loading && paged.items.length === 0) {
+    return (
+      <EmptyState
+        title="No notifications"
+        description="Notifications sent to your channels will appear here."
+      />
+    );
+  }
 
   return (
-    <>
-      <ErrorText message={paged.error ?? action.error} />
-      <ul>
-        {paged.items.map((item) => (
-          <li key={item.id}>
-            <strong>{item.title}</strong>
-            <p>{item.message}</p>
-            <small>
-              {showChannel ? `${item.channelName} · ` : ''}
-              {formatTime(item.createdAt)}
-            </small>{' '}
-            <button
-              type="button"
+    <div className="grid gap-4">
+      <ErrorBanner message={paged.error ?? action.error} />
+      <ul className="-mx-4 divide-y divide-hairline border-y border-hairline">
+        {paged.items.map((item) => {
+          const expanded = expandedId === item.id;
+          return (
+            <SwipeableRow
+              key={item.id}
+              open={swipedId === item.id}
               disabled={action.pending}
-              onClick={() => void action.run(() => paged.remove(item.id))}
+              onOpenChange={(isOpen) => setSwipedId(isOpen ? item.id : null)}
+              onDelete={() => {
+                void action.run(async () => {
+                  await paged.remove(item.id);
+                  setSwipedId(null);
+                  setExpandedId((current) => (current === item.id ? null : current));
+                });
+              }}
             >
-              Delete
-            </button>
-          </li>
-        ))}
+              <button
+                type="button"
+                aria-expanded={expanded}
+                onClick={() => setExpandedId(expanded ? null : item.id)}
+                className="grid w-full gap-1 px-4 py-3.5 text-left active:bg-tint"
+              >
+                <div className="grid gap-0.5">
+                  <span className="text-[15px] font-semibold text-ink">{item.title}</span>
+                  <p
+                    className={`text-[14px] text-ink-secondary ${
+                      expanded ? 'whitespace-pre-wrap break-words' : 'line-clamp-2 break-words'
+                    }`}
+                  >
+                    {item.message}
+                  </p>
+                </div>
+                <time className="text-[12px] text-ink-tertiary">
+                  {showChannel ? `${item.channelName} · ` : ''}
+                  {formatTime(item.createdAt)}
+                </time>
+              </button>
+            </SwipeableRow>
+          );
+        })}
+        {paged.loading && <NotificationSkeletonRows count={2} />}
       </ul>
-      {paged.loading && <p>Loading…</p>}
       {paged.hasMore && !paged.loading && (
-        <button type="button" onClick={paged.loadMore}>
-          Load more
-        </button>
+        <div className="flex justify-center">
+          <Button variant="secondary" size="sm" onClick={paged.loadMore}>
+            Load more
+          </Button>
+        </div>
       )}
-    </>
+    </div>
   );
 }
 
@@ -70,48 +132,99 @@ function ChannelNotifications({
 }) {
   const paged = usePagedNotifications(channel.id);
   const action = useAction();
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
-  const clear = () => {
-    if (!window.confirm(`Delete every notification in ${channel.name}?`)) return;
+  const confirmClear = () => {
     void action.run(async () => {
       await api.clearChannel(channel.id);
+      setConfirmOpen(false);
       paged.refresh();
     });
   };
 
   return (
-    <div>
-      <button type="button" onClick={onBack}>
-        ← Channels
-      </button>
-      <h3>{channel.name}</h3>
-      <button type="button" onClick={clear} disabled={action.pending || paged.items.length === 0}>
-        Clear all
-      </button>
-      <ErrorText message={action.error} />
+    <div className="grid gap-4">
+      <SubpageHeader
+        title={channel.name}
+        backLabel="Back to channels"
+        onBack={onBack}
+        action={
+          <div className="flex shrink-0 items-center gap-1">
+            <Button
+              variant="ghost"
+              iconOnly
+              aria-label="Refresh"
+              loading={paged.loading}
+              onClick={paged.refresh}
+            >
+              <ArrowClockwiseIcon size={20} />
+            </Button>
+            <Button
+              variant="ghost"
+              size="lg"
+              disabled={action.pending || paged.items.length === 0}
+              onClick={() => setConfirmOpen(true)}
+            >
+              Clear
+            </Button>
+          </div>
+        }
+      />
+
+      {confirmOpen && (
+        <InlineConfirm
+          message={`Delete every notification in ${channel.name}? This cannot be undone.`}
+          confirmLabel="Clear all"
+          pending={action.pending}
+          error={action.error}
+          onConfirm={confirmClear}
+          onCancel={() => setConfirmOpen(false)}
+        />
+      )}
+
       <NotificationItems paged={paged} showChannel={false} />
     </div>
   );
 }
 
 function ChannelGroups({ onSelect }: { onSelect: (channel: SelectedChannel) => void }) {
-  const channels = useResource(api.channels);
+  const channels = useResource(channelsLoader);
   useRefreshTriggers(channels.reload);
 
   if (channels.error !== null && channels.data === null) {
     return <LoadFailure error={channels.error} onRetry={channels.reload} />;
   }
-  if (channels.data === null) return <p>Loading…</p>;
+  if (channels.data === null) return <ChannelListSkeleton compact />;
   if (channels.data.channels.length === 0) {
-    return <p>No channels yet. Create one in Channels.</p>;
+    return (
+      <EmptyState
+        title="No channels yet"
+        description="Create a channel to organize notifications."
+        action={
+          <Button variant="secondary" size="sm" onClick={() => navigateToRoute('channels')}>
+            Go to channels
+          </Button>
+        }
+      />
+    );
   }
 
   return (
-    <ul>
+    <ul className="-mx-4 divide-y divide-hairline border-y border-hairline">
       {channels.data.channels.map((channel) => (
         <li key={channel.id}>
-          <button type="button" onClick={() => onSelect({ id: channel.id, name: channel.name })}>
-            {channel.name} ({pluralize(channel.notificationCount, 'notification')})
+          <button
+            type="button"
+            onClick={() => onSelect({ id: channel.id, name: channel.name })}
+            className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left active:bg-tint"
+          >
+            <span className="truncate text-[15px] font-semibold text-ink">{channel.name}</span>
+            <div className="flex shrink-0 items-center gap-2">
+              <span className="text-[14px] text-ink-secondary tabular-nums">
+                {channel.notificationCount}
+              </span>
+              <CaretRightIcon size={15} className="text-ink-tertiary" />
+            </div>
           </button>
         </li>
       ))}
@@ -119,40 +232,42 @@ function ChannelGroups({ onSelect }: { onSelect: (channel: SelectedChannel) => v
   );
 }
 
-function AllNotifications() {
-  const paged = usePagedNotifications(null);
-  return (
-    <div>
-      <button type="button" onClick={paged.refresh} disabled={paged.loading}>
-        Refresh
-      </button>
-      <NotificationItems paged={paged} showChannel />
-    </div>
-  );
-}
-
 export function NotificationsView() {
   const [grouping, setGrouping] = useState<Grouping>('all');
   const [selected, setSelected] = useState<SelectedChannel | null>(null);
+  const allPaged = usePagedNotifications(null);
+
+  const handleGroupingChange = (next: Grouping) => {
+    setGrouping(next);
+    setSelected(null);
+  };
 
   return (
-    <div>
-      <div role="group" aria-label="Group notifications">
-        {GROUPINGS.map((option) => (
-          <button
-            key={option}
-            type="button"
-            aria-pressed={grouping === option}
-            onClick={() => {
-              setGrouping(option);
-              setSelected(null);
-            }}
-          >
-            {GROUPING_LABELS[option]}
-          </button>
-        ))}
-      </div>
-      {grouping === 'all' && <AllNotifications />}
+    <div className="grid gap-4">
+      {selected === null && (
+        <div className="flex items-center justify-between gap-2">
+          <SegmentedControl
+            options={GROUPING_OPTIONS}
+            value={grouping}
+            onChange={handleGroupingChange}
+            ariaLabel="Group notifications"
+          />
+          {grouping === 'all' && (
+            <Button
+              variant="ghost"
+              size="sm"
+              iconOnly
+              aria-label="Refresh notifications"
+              loading={allPaged.loading}
+              onClick={allPaged.refresh}
+              className="-mr-2.5"
+            >
+              <ArrowClockwiseIcon size={18} />
+            </Button>
+          )}
+        </div>
+      )}
+      {grouping === 'all' && <NotificationItems paged={allPaged} showChannel />}
       {grouping === 'channels' &&
         (selected === null ? (
           <ChannelGroups onSelect={setSelected} />

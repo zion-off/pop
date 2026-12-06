@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="bg" cx="35%" cy="30%" r="80%">
+      <stop offset="0%" stop-color="#1E1E22" />
+      <stop offset="100%" stop-color="#0B0B0D" />
+    </radialGradient>
+    <radialGradient id="dot" cx="35%" cy="30%" r="72%">
+      <stop offset="0%" stop-color="#FF6E4A" />
+      <stop offset="65%" stop-color="#FF3D1F" />
+      <stop offset="100%" stop-color="#D9230F" />
+    </radialGradient>
+    <linearGradient id="ray" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#8A8A94" />
+      <stop offset="100%" stop-color="#D4D4DC" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)" />
+  <circle cx="232" cy="280" r="108" fill="url(#dot)" />
+  <g fill="url(#ray)">
+    <g transform="translate(232 280) rotate(-45)">
+      <path d="M 140 -9 L 210 -15 A 15 15 0 0 1 210 15 L 140 9 A 9 9 0 0 1 140 -9 Z" />
+    </g>
+    <g transform="translate(232 280) rotate(-76)">
+      <path d="M 140 -8 L 194 -13 A 13 13 0 0 1 194 13 L 140 8 A 8 8 0 0 1 140 -8 Z" />
+    </g>
+    <g transform="translate(232 280) rotate(-14)">
+      <path d="M 140 -8 L 194 -13 A 13 13 0 0 1 194 13 L 140 8 A 8 8 0 0 1 140 -8 Z" />
+    </g>
+  </g>
+</svg>

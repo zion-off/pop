@@ -1,7 +1,7 @@
-import { useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import { retentionDaysSchema } from '../../shared/schemas.ts';
 import { useAction } from '../hooks.ts';
-import { ErrorText } from './ui.tsx';
+import { Button, ErrorBanner } from './ui.tsx';
 
 type Props = {
   label: string;
@@ -19,10 +19,12 @@ function parseDraft(draft: string, allowDefault: boolean): number | null | undef
 }
 
 export function RetentionInput({ label, value, allowDefault, defaultDays, onSave }: Props) {
+  const inputId = useId();
   const [draft, setDraft] = useState(value === null ? '' : String(value));
   const action = useAction();
   const parsed = parseDraft(draft, allowDefault);
   const unchanged = parsed === value;
+  const validationError = parsed === undefined ? 'Enter a whole number of days from 1.' : undefined;
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -31,25 +33,41 @@ export function RetentionInput({ label, value, allowDefault, defaultDays, onSave
   };
 
   return (
-    <form onSubmit={submit}>
-      <label>
-        {label}
-        <input
-          type="number"
-          inputMode="numeric"
-          min={1}
-          step={1}
-          value={draft}
-          placeholder={allowDefault ? `Default (${defaultDays})` : undefined}
-          onChange={(event) => setDraft(event.target.value)}
-        />
-      </label>{' '}
-      days
-      <button type="submit" disabled={action.pending || parsed === undefined || unchanged}>
-        Save
-      </button>
-      {parsed === undefined && <p className="error">Enter a whole number of days from 1.</p>}
-      <ErrorText message={action.error} />
+    <form onSubmit={submit} className="grid gap-2">
+      <div className="flex items-center justify-between gap-3">
+        <label htmlFor={inputId} className="text-[15px] text-ink">
+          {label}
+        </label>
+        <div className="flex items-center gap-1.5">
+          <input
+            id={inputId}
+            type="number"
+            inputMode="numeric"
+            min={1}
+            step={1}
+            value={draft}
+            placeholder={allowDefault ? String(defaultDays) : undefined}
+            onChange={(event) => setDraft(event.target.value)}
+            className={`w-14 bg-transparent py-0.5 text-right text-[16px] caret-accent tabular-nums outline-none placeholder:text-ink-tertiary ${validationError !== undefined ? 'text-danger' : 'text-ink'}`}
+          />
+          <span className="text-[15px] text-ink-secondary">days</span>
+          {!unchanged && (
+            <Button
+              type="submit"
+              variant="ghost"
+              size="sm"
+              loading={action.pending}
+              disabled={parsed === undefined}
+            >
+              Save
+            </Button>
+          )}
+        </div>
+      </div>
+      {validationError !== undefined && (
+        <p className="text-[13px] text-danger">{validationError}</p>
+      )}
+      <ErrorBanner message={action.error} />
     </form>
   );
 }

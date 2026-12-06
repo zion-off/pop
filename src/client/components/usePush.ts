@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { api } from '../api.ts';
-import { useAction, useResource } from '../hooks.ts';
-import { disablePush, enablePush, readPushStatus, type PushStatus } from '../lib/push.ts';
+import { configLoader, pushStatusLoader, useAction, useResource } from '../hooks.ts';
+import { disablePush, enablePush, type PushStatus } from '../lib/push.ts';
 
 export type PushControl = {
   status: PushStatus | null;
@@ -15,8 +15,8 @@ export type PushControl = {
 };
 
 export function usePush(): PushControl {
-  const status = useResource(readPushStatus);
-  const config = useResource(api.config);
+  const status = useResource(pushStatusLoader);
+  const config = useResource(configLoader);
   const action = useAction();
   const [result, setResult] = useState<string | null>(null);
 

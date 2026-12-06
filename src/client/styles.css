@@ -1,53 +1,92 @@
-body {
-  font-family: system-ui, sans-serif;
-  margin: 0;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
-    env(safe-area-inset-left);
-  line-height: 1.4;
+@import 'tailwindcss';
+
+@theme {
+  --color-surface: var(--surface-base);
+  --color-surface-subtle: var(--surface-subtle);
+  --color-surface-elevated: var(--surface-elevated);
+  --color-ink: var(--text-primary);
+  --color-ink-secondary: var(--text-secondary);
+  --color-ink-tertiary: var(--text-tertiary);
+  --color-hairline: var(--hairline);
+  --color-accent: var(--accent);
+  --color-accent-tint: var(--accent-tint);
+  --color-on-accent: var(--on-accent);
+  --color-danger: var(--danger);
+  --color-danger-tint: var(--danger-tint);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-warning-tint: var(--warning-tint);
+  --color-tint: var(--tint);
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', system-ui, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, monospace;
 }
 
-main {
-  max-width: 40rem;
-  margin: 0 auto;
-  padding: 1rem;
+:root {
+  color-scheme: light;
+  --surface-base: #ffffff;
+  --surface-subtle: #f2f2f7;
+  --surface-elevated: #ffffff;
+  --text-primary: #000000;
+  --text-secondary: #6e6e73;
+  --text-tertiary: #aeaeb2;
+  --hairline: rgb(60 60 67 / 0.14);
+  --accent: #007aff;
+  --accent-tint: rgb(0 122 255 / 0.12);
+  --on-accent: #ffffff;
+  --danger: #ff3b30;
+  --danger-tint: rgb(255 59 48 / 0.12);
+  --success: #34c759;
+  --warning: #ff9500;
+  --warning-tint: rgb(255 149 0 / 0.14);
+  --tint: rgb(0 0 0 / 0.04);
 }
 
-nav a {
-  margin-right: 1rem;
+:root[data-mode='dark'] {
+  color-scheme: dark;
+  --surface-base: #000000;
+  --surface-subtle: #1c1c1e;
+  --surface-elevated: #2c2c2e;
+  --text-primary: #ffffff;
+  --text-secondary: #8e8e93;
+  --text-tertiary: #636366;
+  --hairline: rgb(255 255 255 / 0.15);
+  --accent: #0a84ff;
+  --accent-tint: rgb(10 132 255 / 0.18);
+  --on-accent: #ffffff;
+  --danger: #ff453a;
+  --danger-tint: rgb(255 69 58 / 0.18);
+  --success: #30d158;
+  --warning: #ff9f0a;
+  --warning-tint: rgb(255 159 10 / 0.18);
+  --tint: rgb(255 255 255 / 0.07);
 }
 
-nav a[aria-current='page'] {
-  font-weight: bold;
+@keyframes shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
 }
 
-button,
-input {
-  font: inherit;
-  min-height: 2.75rem;
-  margin: 0.25rem 0;
-}
+@layer base {
+  html {
+    background-color: var(--surface-base);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
 
-label {
-  display: block;
-}
-
-ul {
-  padding-left: 0;
-  list-style: none;
-}
-
-li {
-  margin: 0.75rem 0;
-}
-
-code,
-pre {
-  display: block;
-  overflow-x: auto;
-  word-break: break-all;
-  white-space: pre-wrap;
-}
-
-.error {
-  color: #b00020;
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background-color: var(--surface-base);
+    color: var(--text-primary);
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
 }

@@ -1,76 +1,142 @@
 import { useState } from 'react';
 import { api } from '../api.ts';
-import { useAction, useResource } from '../hooks.ts';
+import { configLoader, passkeysLoader, useAction, useResource } from '../hooks.ts';
 import { formatTime } from '../lib/format.ts';
 import { registerPasskey } from '../lib/passkeys.ts';
+import { COLOR_MODES, useColorMode, type ColorMode } from '../lib/theme.ts';
 import { RetentionInput } from './RetentionInput.tsx';
-import { ErrorText, LoadFailure, Section } from './ui.tsx';
+import { SwipeableRow } from './SwipeableRow.tsx';
+import {
+  Button,
+  DestructiveActionRow,
+  ErrorBanner,
+  GroupSection,
+  InfoBanner,
+  InlineLoadFailure,
+  SegmentedControl,
+  SkeletonBar,
+  StatusDot,
+} from './ui.tsx';
 import { usePush } from './usePush.ts';
+
+const COLOR_MODE_LABELS: Record<ColorMode, string> = {
+  system: 'System',
+  light: 'Light',
+  dark: 'Dark',
+};
+
+const COLOR_MODE_OPTIONS = COLOR_MODES.map((value) => ({
+  value,
+  label: COLOR_MODE_LABELS[value],
+}));
 
 function PushSection() {
   const push = usePush();
 
+  const statusIndicator =
+    push.status === 'on' ? (
+      <StatusDot tone="success" label="Enabled" />
+    ) : push.status === 'off' ? (
+      <StatusDot tone="warning" label="Off" />
+    ) : push.status === 'denied' ? (
+      <StatusDot tone="danger" label="Blocked" />
+    ) : null;
+
   return (
-    <Section title="Notifications on this device">
-      {push.status === null && <p>Checking…</p>}
-      {push.status === 'unsupported' && (
-        <p>This browser cannot receive push notifications. Open pop from your Home Screen.</p>
-      )}
-      {push.status === 'denied' && (
-        <p>Notifications are blocked. Allow them for pop in the system settings.</p>
-      )}
-      {push.status === 'off' && (
-        <button type="button" disabled={!push.ready || push.pending} onClick={push.enable}>
-          Enable notifications
-        </button>
-      )}
-      {push.status === 'on' && (
-        <div>
-          <p>Notifications are on.</p>
-          <button type="button" disabled={push.pending} onClick={push.sendTest}>
-            Send test
-          </button>{' '}
-          <button type="button" disabled={push.pending} onClick={push.disable}>
-            Turn off
-          </button>
-        </div>
-      )}
-      {push.result !== null && <p role="status">{push.result}</p>}
-      <ErrorText message={push.error} />
-    </Section>
+    <GroupSection title="Notifications on this device" headerAction={statusIndicator}>
+      <div className="grid gap-3 py-3.5">
+        {push.status === null && (
+          <div role="status" aria-label="Checking push status" className="grid gap-1.5 py-0.5">
+            <SkeletonBar width="80%" height={14} />
+            <SkeletonBar width="55%" height={14} />
+          </div>
+        )}
+        {push.status === 'unsupported' && (
+          <p className="text-[14px] text-ink-secondary">
+            This browser cannot receive push notifications. Open from your Home Screen.
+          </p>
+        )}
+        {push.status === 'denied' && (
+          <p className="text-[14px] text-ink-secondary">
+            Notifications are blocked in system settings.
+          </p>
+        )}
+        {push.status === 'off' && (
+          <div className="flex">
+            <Button
+              variant="primary"
+              loading={push.pending}
+              disabled={!push.ready}
+              onClick={push.enable}
+            >
+              Enable notifications
+            </Button>
+          </div>
+        )}
+        {push.status === 'on' && (
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" loading={push.pending} onClick={push.sendTest}>
+              Send test
+            </Button>
+            <Button variant="destructive" disabled={push.pending} onClick={push.disable}>
+              Turn off
+            </Button>
+          </div>
+        )}
+        <InfoBanner message={push.result} />
+        <ErrorBanner message={push.error} />
+      </div>
+    </GroupSection>
   );
 }
 
 function RetentionSection() {
-  const config = useResource(api.config);
+  const config = useResource(configLoader);
 
   return (
-    <Section title="Default retention">
-      {config.error !== null && config.data === null && (
-        <LoadFailure error={config.error} onRetry={config.reload} />
-      )}
-      {config.data !== null && (
-        <RetentionInput
-          key={config.data.defaultRetentionDays}
-          label="Keep notifications for"
-          value={config.data.defaultRetentionDays}
-          allowDefault={false}
-          defaultDays={config.data.defaultRetentionDays}
-          onSave={async (days) => {
-            if (days === null) return;
-            await api.setDefaultRetention(days);
-            config.reload();
-          }}
-        />
-      )}
-      <p>Channels without their own setting use this.</p>
-    </Section>
+    <div className="grid gap-1.5">
+      <GroupSection title="Default retention">
+        <div className="py-3">
+          {config.error !== null && config.data === null && (
+            <InlineLoadFailure error={config.error} onRetry={config.reload} />
+          )}
+          {config.error === null && config.data === null && (
+            <div
+              role="status"
+              aria-label="Loading retention"
+              className="flex items-center justify-between gap-3"
+            >
+              <SkeletonBar width="24%" height={28} />
+              <SkeletonBar width="32%" height={28} />
+            </div>
+          )}
+          {config.data !== null && (
+            <RetentionInput
+              key={config.data.defaultRetentionDays}
+              label="Keep for"
+              value={config.data.defaultRetentionDays}
+              allowDefault={false}
+              defaultDays={config.data.defaultRetentionDays}
+              onSave={async (days) => {
+                if (days === null) return;
+                await api.setDefaultRetention(days);
+                config.reload();
+              }}
+            />
+          )}
+        </div>
+      </GroupSection>
+      <p className="text-[12px] text-ink-secondary">
+        Used by channels without their own retention setting.
+      </p>
+    </div>
   );
 }
 
 function PasskeysSection() {
-  const passkeys = useResource(api.passkeys);
+  const passkeys = useResource(passkeysLoader);
   const action = useAction();
+  const [swipedId, setSwipedId] = useState<string | null>(null);
 
   const add = () =>
     void action.run(async () => {
@@ -78,40 +144,87 @@ function PasskeysSection() {
       passkeys.reload();
     });
 
-  const remove = (id: string) => {
-    if (!window.confirm('Remove this passkey?')) return;
+  const remove = (id: string) =>
     void action.run(async () => {
       await api.removePasskey(id);
+      setSwipedId(null);
       passkeys.reload();
     });
-  };
 
   const list = passkeys.data?.passkeys ?? [];
+  const canRemove = list.length >= 2;
 
   return (
-    <Section title="Passkeys">
+    <GroupSection
+      title="Passkeys"
+      headerAction={
+        <Button variant="ghost" size="sm" loading={action.pending} onClick={add} className="-mr-3">
+          Add
+        </Button>
+      }
+    >
       {passkeys.error !== null && passkeys.data === null && (
-        <LoadFailure error={passkeys.error} onRetry={passkeys.reload} />
+        <div className="py-3.5">
+          <InlineLoadFailure error={passkeys.error} onRetry={passkeys.reload} />
+        </div>
       )}
-      <ul>
-        {list.map((passkey) => (
-          <li key={passkey.id}>
-            Added {formatTime(passkey.createdAt)}{' '}
-            <button
-              type="button"
-              disabled={action.pending || list.length < 2}
-              onClick={() => remove(passkey.id)}
-            >
-              Remove
-            </button>
+      {passkeys.error === null && passkeys.data === null && (
+        <ul role="status" aria-label="Loading passkeys" className="-mx-4 divide-y divide-hairline">
+          <li className="flex h-[46px] items-center px-4" aria-hidden="true">
+            <SkeletonBar width="52%" height={14} />
           </li>
-        ))}
-      </ul>
-      <button type="button" disabled={action.pending} onClick={add}>
-        Add another passkey
-      </button>
-      <ErrorText message={action.error} />
-    </Section>
+          <li className="flex h-[46px] items-center px-4" aria-hidden="true">
+            <SkeletonBar width="42%" height={14} />
+          </li>
+        </ul>
+      )}
+      {list.length > 0 && (
+        <ul className="-mx-4 divide-y divide-hairline">
+          {list.map((passkey) =>
+            canRemove ? (
+              <SwipeableRow
+                key={passkey.id}
+                open={swipedId === passkey.id}
+                disabled={action.pending}
+                onOpenChange={(isOpen) => setSwipedId(isOpen ? passkey.id : null)}
+                onDelete={() => remove(passkey.id)}
+              >
+                <div className="px-4 py-3 text-[15px] text-ink">
+                  Added {formatTime(passkey.createdAt)}
+                </div>
+              </SwipeableRow>
+            ) : (
+              <li key={passkey.id} className="px-4 py-3 text-[15px] text-ink">
+                Added {formatTime(passkey.createdAt)}
+              </li>
+            ),
+          )}
+        </ul>
+      )}
+      {action.error !== null && (
+        <div className="border-t border-hairline py-3">
+          <ErrorBanner message={action.error} />
+        </div>
+      )}
+    </GroupSection>
+  );
+}
+
+function AppearanceSection() {
+  const { mode, setMode } = useColorMode();
+
+  return (
+    <GroupSection title="Appearance">
+      <div className="flex items-center justify-between gap-3 py-3">
+        <span className="text-[15px] text-ink">Theme</span>
+        <SegmentedControl
+          options={COLOR_MODE_OPTIONS}
+          value={mode}
+          onChange={setMode}
+          ariaLabel="Theme"
+        />
+      </div>
+    </GroupSection>
   );
 }
 
@@ -125,16 +238,15 @@ export function SettingsView({ onSignedOut }: { onSignedOut: () => void }) {
     });
 
   return (
-    <div>
+    <div className="grid gap-6">
       <PushSection />
       <RetentionSection />
       <PasskeysSection />
-      <Section title="Account">
-        <button type="button" disabled={action.pending} onClick={signOut}>
-          Sign out
-        </button>
-        <ErrorText message={action.error} />
-      </Section>
+      <AppearanceSection />
+      <div className="grid gap-2 pt-2">
+        <DestructiveActionRow label="Sign out" disabled={action.pending} onClick={signOut} />
+        <ErrorBanner message={action.error} />
+      </div>
     </div>
   );
 }

@@ -1,21 +1,16 @@
 import { useEffect } from 'react';
-import { api, setUnauthorizedHandler } from './api.ts';
+import { setUnauthorizedHandler } from './api.ts';
 import { ChannelsView } from './components/ChannelsView.tsx';
+import { FloatingNav } from './components/FloatingNav.tsx';
 import { InstallPrompt } from './components/InstallPrompt.tsx';
 import { NotificationsView } from './components/NotificationsView.tsx';
 import { PushBanner } from './components/PushBanner.tsx';
 import { SettingsView } from './components/SettingsView.tsx';
 import { SignIn } from './components/SignIn.tsx';
-import { LoadFailure } from './components/ui.tsx';
-import { ROUTES, useResource, useRoute, type Route } from './hooks.ts';
+import { LoadFailure, NotificationListSkeleton } from './components/ui.tsx';
+import { ROUTE_LABELS, stateLoader, useResource, useRoute } from './hooks.ts';
 import { needsHomeScreenInstall } from './lib/platform.ts';
 import { resyncPush } from './lib/push.ts';
-
-const ROUTE_LABELS: Record<Route, string> = {
-  notifications: 'Notifications',
-  channels: 'Channels',
-  settings: 'Settings',
-};
 
 function Main({ onSignedOut }: { onSignedOut: () => void }) {
   const route = useRoute();
@@ -25,25 +20,22 @@ function Main({ onSignedOut }: { onSignedOut: () => void }) {
   }, []);
 
   return (
-    <main>
-      <nav aria-label="Main">
-        {ROUTES.map((name) => (
-          <a key={name} href={`#/${name}`} aria-current={route === name ? 'page' : undefined}>
-            {ROUTE_LABELS[name]}
-          </a>
-        ))}
-      </nav>
-      <PushBanner />
-      <h1>{ROUTE_LABELS[route]}</h1>
-      {route === 'notifications' && <NotificationsView />}
-      {route === 'channels' && <ChannelsView />}
-      {route === 'settings' && <SettingsView onSignedOut={onSignedOut} />}
-    </main>
+    <div className="min-h-dvh bg-surface">
+      <main className="mx-auto grid max-w-lg gap-5 px-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-[calc(6rem+env(safe-area-inset-bottom))]">
+        <h1 className="sr-only">{ROUTE_LABELS[route]}</h1>
+        <PushBanner />
+        {route === 'notifications' && <NotificationsView />}
+        {route === 'channels' && <ChannelsView />}
+        {route === 'settings' && <SettingsView onSignedOut={onSignedOut} />}
+      </main>
+
+      <FloatingNav route={route} />
+    </div>
   );
 }
 
 export function App() {
-  const state = useResource(api.state);
+  const state = useResource(stateLoader);
   const { reload } = state;
 
   useEffect(() => {
@@ -53,17 +45,26 @@ export function App() {
   if (needsHomeScreenInstall()) return <InstallPrompt />;
   if (state.error !== null && state.data === null) {
     return (
-      <main>
+      <main className="mx-auto max-w-lg px-4 pt-[calc(2.5rem+env(safe-area-inset-top))] pb-10">
         <LoadFailure error={state.error} onRetry={reload} />
       </main>
     );
   }
-  if (state.data === null)
+  if (state.data === null) {
     return (
-      <main>
-        <p>Loading…</p>
-      </main>
+      <div className="min-h-dvh bg-surface">
+        <main className="mx-auto grid max-w-lg gap-5 px-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-[calc(6rem+env(safe-area-inset-bottom))]">
+          <div className="grid gap-4">
+            <div className="flex min-h-10 items-center justify-between gap-2" aria-hidden="true">
+              <div className="h-9 w-40 rounded-lg bg-surface-subtle" />
+              <div className="size-10" />
+            </div>
+            <NotificationListSkeleton />
+          </div>
+        </main>
+      </div>
     );
+  }
   if (!state.data.authenticated) {
     return <SignIn registered={state.data.registered} onAuthenticated={reload} />;
   }

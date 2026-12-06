@@ -9,6 +9,7 @@ function isStandalone(): boolean {
 }
 
 // iOS only delivers web push to apps added to the Home Screen.
+// Bypassed in dev so iPhone emulation in desktop browsers can preview the app.
 export function needsHomeScreenInstall(): boolean {
-  return isIos() && !isStandalone();
+  return import.meta.env.PROD && isIos() && !isStandalone();
 }

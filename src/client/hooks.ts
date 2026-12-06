@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { z } from 'zod';
 import { swMessageSchema } from '../shared/push.ts';
 import type { NotificationPage, StoredNotification } from '../shared/schemas.ts';
 import { api } from './api.ts';
+import { readPushStatus } from './lib/push.ts';
 
 export type Resource<T> = {
   data: T | null;
@@ -10,19 +12,44 @@ export type Resource<T> = {
   reload: () => void;
 };
 
+export type ResourceLoader<T> = {
+  load: () => Promise<T>;
+  readCache: () => T | null;
+  writeCache: (value: T) => void;
+};
+
+export function createResourceLoader<T>(load: () => Promise<T>): ResourceLoader<T> {
+  let cached: T | null = null;
+  return {
+    load,
+    readCache: () => cached,
+    writeCache: (value: T) => {
+      cached = value;
+    },
+  };
+}
+
+export const stateLoader = createResourceLoader(api.state);
+export const channelsLoader = createResourceLoader(api.channels);
+export const configLoader = createResourceLoader(api.config);
+export const passkeysLoader = createResourceLoader(api.passkeys);
+export const pushStatusLoader = createResourceLoader(readPushStatus);
+
 // Keeps showing the previous data while a reload is in flight.
-export function useResource<T>(load: () => Promise<T>): Resource<T> {
-  const [data, setData] = useState<T | null>(null);
+export function useResource<T>(loader: ResourceLoader<T>): Resource<T> {
+  const [data, setData] = useState<T | null>(() => loader.readCache());
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => loader.readCache() === null);
   const [version, setVersion] = useState(0);
 
   useEffect(() => {
     let current = true;
     setLoading(true);
-    load()
+    loader
+      .load()
       .then((result) => {
         if (!current) return;
+        loader.writeCache(result);
         setData(result);
         setError(null);
       })
@@ -35,7 +62,7 @@ export function useResource<T>(load: () => Promise<T>): Resource<T> {
     return () => {
       current = false;
     };
-  }, [load, version]);
+  }, [loader, version]);
 
   const reload = useCallback(() => setVersion((value) => value + 1), []);
   return { data, error, loading, reload };
@@ -93,10 +120,13 @@ export type PagedNotifications = {
   remove: (id: number) => Promise<void>;
 };
 
+const notificationPageCache = new Map<string | null, NotificationPage>();
+
 export function usePagedNotifications(channelId: string | null): PagedNotifications {
-  const [items, setItems] = useState<StoredNotification[]>([]);
-  const [nextBefore, setNextBefore] = useState<number | null>(null);
-  const [loading, setLoading] = useState(true);
+  const cached = notificationPageCache.get(channelId);
+  const [items, setItems] = useState<StoredNotification[]>(cached?.items ?? []);
+  const [nextBefore, setNextBefore] = useState<number | null>(cached?.nextBefore ?? null);
+  const [loading, setLoading] = useState(cached === undefined);
   const [error, setError] = useState<string | null>(null);
   const requestId = useRef(0);
 
@@ -108,7 +138,12 @@ export function usePagedNotifications(channelId: string | null): PagedNotificati
         .notifications(channelId, before)
         .then((page: NotificationPage) => {
           if (id !== requestId.current) return;
-          setItems((previous) => (before === null ? page.items : [...previous, ...page.items]));
+          if (before === null) {
+            notificationPageCache.set(channelId, page);
+            setItems(page.items);
+          } else {
+            setItems((previous) => [...previous, ...page.items]);
+          }
           setNextBefore(page.nextBefore);
           setError(null);
         })
@@ -125,10 +160,11 @@ export function usePagedNotifications(channelId: string | null): PagedNotificati
   const refresh = useCallback(() => fetchPage(null), [fetchPage]);
 
   useEffect(() => {
-    setItems([]);
-    setNextBefore(null);
+    const existing = notificationPageCache.get(channelId);
+    setItems(existing?.items ?? []);
+    setNextBefore(existing?.nextBefore ?? null);
     refresh();
-  }, [refresh]);
+  }, [channelId, refresh]);
 
   useRefreshTriggers(refresh);
 
@@ -136,20 +172,38 @@ export function usePagedNotifications(channelId: string | null): PagedNotificati
     if (nextBefore !== null) fetchPage(nextBefore);
   }, [fetchPage, nextBefore]);
 
-  const remove = useCallback(async (id: number) => {
-    await api.deleteNotification(id);
-    setItems((previous) => previous.filter((item) => item.id !== id));
-  }, []);
+  const remove = useCallback(
+    async (id: number) => {
+      await api.deleteNotification(id);
+      setItems((previous) => {
+        const next = previous.filter((item) => item.id !== id);
+        const existing = notificationPageCache.get(channelId);
+        if (existing !== undefined) {
+          notificationPageCache.set(channelId, { ...existing, items: next });
+        }
+        return next;
+      });
+    },
+    [channelId],
+  );
 
   return { items, hasMore: nextBefore !== null, loading, error, refresh, loadMore, remove };
 }
 
 export const ROUTES = ['notifications', 'channels', 'settings'] as const;
-export type Route = (typeof ROUTES)[number];
+export const routeSchema = z.enum(ROUTES);
+export type Route = z.infer<typeof routeSchema>;
+
+export const ROUTE_LABELS: Record<Route, string> = {
+  notifications: 'Notifications',
+  channels: 'Channels',
+  settings: 'Settings',
+};
 
 function routeFromHash(hash: string): Route {
   const name = hash.replace(/^#\/?/, '');
-  return ROUTES.find((route) => route === name) ?? 'notifications';
+  const parsed = routeSchema.safeParse(name);
+  return parsed.success ? parsed.data : 'notifications';
 }
 
 function subscribeToHash(onChange: () => void): () => void {
@@ -160,4 +214,8 @@ function subscribeToHash(onChange: () => void): () => void {
 export function useRoute(): Route {
   const hash = useSyncExternalStore(subscribeToHash, () => window.location.hash);
   return routeFromHash(hash);
+}
+
+export function navigateToRoute(route: Route): void {
+  window.location.hash = `#/${route}`;
 }
