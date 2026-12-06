@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { realpathSync, renameSync, writeFileSync, chmodSync } from 'node:fs';
 import { parseSendArgs, joinMessage } from './args.ts';
 import { deleteKey, getKey, KeystoreError, setKey } from './keystore.ts';
 
@@ -13,6 +14,7 @@ Commands:
   send [-c CHANNEL] [-t TITLE] [-q] [MESSAGE...]   Send a notification
   login [CHANNEL]                                  Store the channel's API key in the system keystore
   logout [CHANNEL]                                 Remove the channel's stored API key
+  update                                           Replace this CLI with the latest version
 
 With no MESSAGE, or with "-", send reads the message from standard input.
 
@@ -138,6 +140,22 @@ function logout(argv: string[]): void {
   if (!deleteKey(channel)) throw new Error(`no stored key for channel '${channel}'`);
 }
 
+async function update(): Promise<void> {
+  const self = realpathSync(process.argv[1]);
+  if (self.endsWith('.ts')) throw new Error('running from source; update with git instead');
+  const base = (process.env.POP_URL || DEFAULT_URL).replace(/\/+$/, '');
+  const res = await fetch(`${base}/pop`).catch((e: Error) => {
+    throw new Error(`cannot reach ${base}: ${e.message}`);
+  });
+  if (!res.ok) throw new Error(`download failed (${res.status})`);
+  const code = await res.text();
+  if (!code.startsWith('#!')) throw new Error('downloaded file is not the pop CLI');
+  const tmp = `${self}.new`;
+  writeFileSync(tmp, code);
+  chmodSync(tmp, 0o755);
+  renameSync(tmp, self);
+}
+
 async function main(): Promise<void> {
   const [cmd, ...rest] = process.argv.slice(2);
   switch (cmd) {
@@ -147,6 +165,8 @@ async function main(): Promise<void> {
       return login(rest);
     case 'logout':
       return logout(rest);
+    case 'update':
+      return update();
     case '-h':
     case '--help':
     case 'help':
