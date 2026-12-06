@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "vite build && vite build --config vite.sw.config.ts",
     "keygen": "node scripts/keygen.ts",
+    "format": "prettier --write .",
     "icons": "node scripts/icons.ts",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.worker.json && tsc -p tsconfig.sw.json && tsc -p tsconfig.test.json",
     "test": "node --test test/*.test.ts"
@@ -28,6 +29,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "prettier": "^3.10.2",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
     "wrangler": "^4.171.0"
