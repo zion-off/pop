@@ -1,0 +1,106 @@
+import assert from 'node:assert/strict';
+import { createECDH, randomBytes } from 'node:crypto';
+import { describe, it } from 'node:test';
+import type { VapidKeys } from '@block65/webcrypto-web-push';
+import { LIMITS } from '../src/shared/limits.ts';
+import type { StoredSubscription } from '../src/worker/repositories/subscriptions.ts';
+import { toPushPayload, WebPushSender, type SubscriptionStore } from '../src/worker/services/push.ts';
+
+const PAYLOAD = { title: 'Build', message: 'Done', channel: 'ci' };
+
+function createEcdhKeys() {
+  const ecdh = createECDH('prime256v1');
+  ecdh.generateKeys();
+  return {
+    publicKey: ecdh.getPublicKey().toString('base64url'),
+    privateKey: ecdh.getPrivateKey().toString('base64url'),
+  };
+}
+
+function createVapid(): VapidKeys {
+  return { subject: 'https://example.com', ...createEcdhKeys() };
+}
+
+function createSubscription(endpoint: string): StoredSubscription {
+  return {
+    endpoint,
+    p256dh: createEcdhKeys().publicKey,
+    auth: randomBytes(16).toString('base64url'),
+  };
+}
+
+class FakeStore implements SubscriptionStore {
+  readonly deleted: string[] = [];
+  private readonly subscriptions: StoredSubscription[];
+
+  constructor(subscriptions: StoredSubscription[]) {
+    this.subscriptions = subscriptions;
+  }
+
+  async list(): Promise<StoredSubscription[]> {
+    return this.subscriptions;
+  }
+
+  async delete(endpoint: string): Promise<void> {
+    this.deleted.push(endpoint);
+  }
+}
+
+describe('toPushPayload', () => {
+  it('leaves short text alone', () => {
+    assert.deepEqual(toPushPayload(PAYLOAD), PAYLOAD);
+  });
+
+  it('cuts long text and marks the cut', () => {
+    const payload = toPushPayload({
+      ...PAYLOAD,
+      title: 't'.repeat(LIMITS.pushTitle + 50),
+      message: 'm'.repeat(LIMITS.pushMessage + 50),
+    });
+    assert.equal(Array.from(payload.title).length, LIMITS.pushTitle);
+    assert.equal(Array.from(payload.message).length, LIMITS.pushMessage);
+    assert.ok(payload.message.endsWith('…'));
+  });
+
+  it('never splits a multi-byte character', () => {
+    const payload = toPushPayload({ ...PAYLOAD, message: '😀'.repeat(LIMITS.pushMessage + 1) });
+    assert.equal(payload.message.includes('\ufffd'), false);
+  });
+});
+
+describe('WebPushSender', () => {
+  it('counts accepted deliveries and drops subscriptions the push service reports gone', async () => {
+    const live = createSubscription('https://push.example/live');
+    const gone = createSubscription('https://push.example/gone');
+    const store = new FakeStore([live, gone]);
+    const transport: typeof fetch = async (input) =>
+      new Response(null, { status: String(input).endsWith('/gone') ? 410 : 201 });
+
+    const sender = new WebPushSender(store, createVapid(), transport);
+
+    assert.equal(await sender.send(PAYLOAD), 1);
+    assert.deepEqual(store.deleted, [gone.endpoint]);
+  });
+
+  it('keeps a subscription after a transient failure', async () => {
+    const flaky = createSubscription('https://push.example/flaky');
+    const store = new FakeStore([flaky]);
+    const transport: typeof fetch = async () => new Response(null, { status: 503 });
+
+    const sender = new WebPushSender(store, createVapid(), transport);
+
+    assert.equal(await sender.send(PAYLOAD), 0);
+    assert.deepEqual(store.deleted, []);
+  });
+
+  it('survives a transport that throws', async () => {
+    const target = createSubscription('https://push.example/down');
+    const transport: typeof fetch = async () => {
+      throw new Error('network down');
+    };
+
+    const sender = new WebPushSender(new FakeStore([target]), createVapid(), transport);
+
+    assert.equal(await sender.send(PAYLOAD), 0);
+  });
+});

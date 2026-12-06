@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { LIMITS } from '../src/shared/limits.ts';
+import {
+  createChannelBodySchema,
+  retentionDaysSchema,
+  sendBodySchema,
+  updateChannelBodySchema,
+} from '../src/shared/schemas.ts';
+import { parseTransports } from '../src/shared/webauthn.ts';
+
+describe('retention days', () => {
+  it('accepts whole days within bounds', () => {
+    assert.equal(retentionDaysSchema.safeParse(1).success, true);
+    assert.equal(retentionDaysSchema.safeParse(LIMITS.maxRetentionDays).success, true);
+  });
+
+  it('rejects zero, fractions and values past the maximum', () => {
+    assert.equal(retentionDaysSchema.safeParse(0).success, false);
+    assert.equal(retentionDaysSchema.safeParse(1.5).success, false);
+    assert.equal(retentionDaysSchema.safeParse(LIMITS.maxRetentionDays + 1).success, false);
+  });
+});
+
+describe('request bodies', () => {
+  it('requires a message and makes the title optional', () => {
+    assert.equal(sendBodySchema.safeParse({ message: 'hi' }).success, true);
+    assert.equal(sendBodySchema.safeParse({ title: 'hi' }).success, false);
+    assert.equal(sendBodySchema.safeParse({ message: '   ' }).success, false);
+  });
+
+  it('rejects an oversized message', () => {
+    const message = 'x'.repeat(LIMITS.message + 1);
+    assert.equal(sendBodySchema.safeParse({ message }).success, false);
+  });
+
+  it('defaults a new channel to the global retention', () => {
+    assert.equal(createChannelBodySchema.parse({ name: ' alerts ' }).retentionDays, null);
+    assert.equal(createChannelBodySchema.parse({ name: ' alerts ' }).name, 'alerts');
+  });
+
+  it('rejects a channel update that changes nothing', () => {
+    assert.equal(updateChannelBodySchema.safeParse({}).success, false);
+    assert.equal(updateChannelBodySchema.safeParse({ retentionDays: null }).success, true);
+  });
+});
+
+describe('transports', () => {
+  it('keeps known transports and drops the rest', () => {
+    assert.deepEqual(parseTransports(['internal', 'carrier-pigeon', 'hybrid']), [
+      'internal',
+      'hybrid',
+    ]);
+  });
+});
