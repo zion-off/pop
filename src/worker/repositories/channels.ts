@@ -1,0 +1,73 @@
+import { z } from 'zod';
+import { channelRowSchema } from '../../shared/schemas.ts';
+import { execute, queryAll, queryFirst } from '../db/query.ts';
+
+export type ChannelRow = z.infer<typeof channelRowSchema>;
+
+export type NewChannel = {
+  id: string;
+  name: string;
+  retentionDays: number | null;
+  createdAt: number;
+};
+
+const countSchema = z.object({ total: z.number().int() });
+
+const SELECT_WITH_COUNT = `
+  SELECT c.id, c.name, c.retention_days AS retentionDays, c.created_at AS createdAt,
+    (SELECT COUNT(*) FROM notifications n WHERE n.channel_id = c.id) AS notificationCount
+  FROM channels c`;
+
+export class ChannelRepository {
+  private readonly db: D1Database;
+
+  constructor(db: D1Database) {
+    this.db = db;
+  }
+
+  list(): Promise<ChannelRow[]> {
+    return queryAll(
+      this.db.prepare(`${SELECT_WITH_COUNT} ORDER BY c.name COLLATE NOCASE`),
+      channelRowSchema,
+    );
+  }
+
+  find(id: string): Promise<ChannelRow | null> {
+    return queryFirst(this.db.prepare(`${SELECT_WITH_COUNT} WHERE c.id = ?`).bind(id), channelRowSchema);
+  }
+
+  async count(): Promise<number> {
+    const row = await queryFirst(
+      this.db.prepare('SELECT COUNT(*) AS total FROM channels'),
+      countSchema,
+    );
+    return row?.total ?? 0;
+  }
+
+  // Returns false when the name is already taken.
+  async create(channel: NewChannel): Promise<boolean> {
+    const changes = await execute(
+      this.db
+        .prepare(
+          `INSERT INTO channels (id, name, retention_days, created_at) VALUES (?, ?, ?, ?)
+           ON CONFLICT DO NOTHING`,
+        )
+        .bind(channel.id, channel.name, channel.retentionDays, channel.createdAt),
+    );
+    return changes === 1;
+  }
+
+  // Returns false when the name is already taken by another channel.
+  async update(id: string, name: string, retentionDays: number | null): Promise<boolean> {
+    const changes = await execute(
+      this.db
+        .prepare('UPDATE OR IGNORE channels SET name = ?, retention_days = ? WHERE id = ?')
+        .bind(name, retentionDays, id),
+    );
+    return changes === 1;
+  }
+
+  async delete(id: string): Promise<boolean> {
+    return (await execute(this.db.prepare('DELETE FROM channels WHERE id = ?').bind(id))) === 1;
+  }
+}
