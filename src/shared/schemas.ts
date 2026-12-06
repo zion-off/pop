@@ -1,0 +1,107 @@
+import { z } from 'zod';
+import { LIMITS } from './limits.ts';
+
+const timestampSchema = z.number().int().nonnegative();
+
+export const retentionDaysSchema = z.number().int().min(1).max(LIMITS.maxRetentionDays);
+export const channelNameSchema = z.string().trim().min(1).max(LIMITS.channelName);
+
+export const apiKeySchema = z.object({
+  id: z.string(),
+  hint: z.string(),
+  createdAt: timestampSchema,
+  revokedAt: timestampSchema.nullable(),
+});
+export type ApiKey = z.infer<typeof apiKeySchema>;
+
+export const channelRowSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  retentionDays: retentionDaysSchema.nullable(),
+  createdAt: timestampSchema,
+  notificationCount: z.number().int().nonnegative(),
+});
+
+export const channelSchema = channelRowSchema.extend({ keys: z.array(apiKeySchema) });
+export type Channel = z.infer<typeof channelSchema>;
+
+export const channelsResponseSchema = z.object({ channels: z.array(channelSchema) });
+
+export const newKeySchema = z.object({ id: z.string(), key: z.string() });
+export const createChannelResponseSchema = z.object({
+  channel: channelSchema,
+  key: newKeySchema,
+});
+export const createKeyResponseSchema = z.object({ key: newKeySchema });
+
+export const storedNotificationSchema = z.object({
+  id: z.number().int(),
+  channelId: z.string(),
+  channelName: z.string(),
+  title: z.string(),
+  message: z.string(),
+  createdAt: timestampSchema,
+});
+export type StoredNotification = z.infer<typeof storedNotificationSchema>;
+
+export const notificationPageSchema = z.object({
+  items: z.array(storedNotificationSchema),
+  nextBefore: z.number().int().nullable(),
+});
+export type NotificationPage = z.infer<typeof notificationPageSchema>;
+
+export const passkeySchema = z.object({
+  id: z.string(),
+  createdAt: timestampSchema,
+});
+export type Passkey = z.infer<typeof passkeySchema>;
+export const passkeysResponseSchema = z.object({ passkeys: z.array(passkeySchema) });
+
+export const appStateSchema = z.object({
+  registered: z.boolean(),
+  authenticated: z.boolean(),
+});
+export type AppState = z.infer<typeof appStateSchema>;
+
+export const appConfigSchema = z.object({
+  vapidPublicKey: z.string(),
+  defaultRetentionDays: retentionDaysSchema,
+});
+export type AppConfig = z.infer<typeof appConfigSchema>;
+
+export const okSchema = z.object({ ok: z.literal(true) });
+export const errorSchema = z.object({ error: z.string() });
+
+export const sendResponseSchema = z.object({
+  id: z.number().int(),
+  delivered: z.number().int().nonnegative(),
+});
+
+export const pushSubscriptionSchema = z.object({
+  endpoint: z.url({ protocol: /^https$/ }),
+  keys: z.object({ p256dh: z.string().min(1), auth: z.string().min(1) }),
+});
+export type PushSubscriptionInput = z.infer<typeof pushSubscriptionSchema>;
+
+export const createChannelBodySchema = z.object({
+  name: channelNameSchema,
+  retentionDays: retentionDaysSchema.nullable().default(null),
+});
+
+export const updateChannelBodySchema = z
+  .object({
+    name: channelNameSchema.optional(),
+    retentionDays: retentionDaysSchema.nullable().optional(),
+  })
+  .refine((body) => body.name !== undefined || body.retentionDays !== undefined, {
+    message: 'Nothing to update',
+  });
+
+export const updateSettingsBodySchema = z.object({ defaultRetentionDays: retentionDaysSchema });
+
+export const sendBodySchema = z.object({
+  title: z.string().trim().min(1).max(LIMITS.title).optional(),
+  message: z.string().trim().min(1).max(LIMITS.message),
+});
+
+export const pushEndpointBodySchema = z.object({ endpoint: z.string().min(1) });
