@@ -43,61 +43,67 @@ function PushSection() {
     ) : null;
 
   return (
-    <GroupSection title="Notifications on this device" headerAction={statusIndicator}>
-      {push.status === null && (
-        <div role="status" aria-label="Checking push status" className="grid gap-1.5 py-3.5">
-          <SkeletonBar width="80%" height={14} />
-          <SkeletonBar width="55%" height={14} />
-        </div>
-      )}
-      {push.status === 'unsupported' && (
-        <p className="py-3.5 text-[14px] text-ink-secondary">
-          This browser cannot receive push notifications. Open from your Home Screen.
-        </p>
-      )}
-      {push.status === 'denied' && (
-        <p className="py-3.5 text-[14px] text-ink-secondary">
-          Notifications are blocked in system settings.
-        </p>
-      )}
-      {push.status === 'off' && (
-        <div className="-mx-4">
-          <button
-            type="button"
-            disabled={!push.ready || push.pending}
-            onClick={push.enable}
-            className="flex min-h-11 w-full items-center px-4 py-3 text-left text-[15px] font-medium text-accent active:bg-tint disabled:opacity-40"
-          >
-            Enable notifications
-          </button>
-        </div>
-      )}
-      {push.status === 'on' && (
-        <div className="-mx-4 divide-y divide-hairline">
-          <button
-            type="button"
-            disabled={push.pending}
-            onClick={push.sendTest}
-            className="flex min-h-11 w-full items-center px-4 py-3 text-left text-[15px] font-medium text-accent active:bg-tint disabled:opacity-40"
-          >
-            Send test
-          </button>
-          <button
-            type="button"
-            disabled={push.pending}
-            onClick={push.disable}
-            className="flex min-h-11 w-full items-center px-4 py-3 text-left text-[15px] font-medium text-danger active:bg-tint disabled:opacity-40"
-          >
-            Turn off
-          </button>
-        </div>
-      )}
-      {(push.result !== null || push.error !== null) && (
-        <div className="grid gap-2 border-t border-hairline py-3">
-          <InfoBanner message={push.result} />
-          <ErrorBanner message={push.error} />
-        </div>
-      )}
+    <GroupSection>
+      <div className="flex min-h-11 items-center justify-between gap-2 py-3">
+        <h2 className="text-[15px] text-ink">Notifications on this device</h2>
+        {statusIndicator}
+      </div>
+      <div className="-mx-4 border-t border-hairline px-4">
+        {push.status === null && (
+          <div role="status" aria-label="Checking push status" className="grid gap-1.5 py-3.5">
+            <SkeletonBar width="80%" height={14} />
+            <SkeletonBar width="55%" height={14} />
+          </div>
+        )}
+        {push.status === 'unsupported' && (
+          <p className="py-3.5 text-[14px] text-ink-secondary">
+            This browser cannot receive push notifications. Open from your Home Screen.
+          </p>
+        )}
+        {push.status === 'denied' && (
+          <p className="py-3.5 text-[14px] text-ink-secondary">
+            Notifications are blocked in system settings.
+          </p>
+        )}
+        {push.status === 'off' && (
+          <div className="-mx-4">
+            <button
+              type="button"
+              disabled={!push.ready || push.pending}
+              onClick={push.enable}
+              className="flex min-h-11 w-full items-center px-4 py-3 text-left text-[15px] font-medium text-accent active:bg-tint disabled:opacity-40"
+            >
+              Enable notifications
+            </button>
+          </div>
+        )}
+        {push.status === 'on' && (
+          <div className="-mx-4 divide-y divide-hairline">
+            <button
+              type="button"
+              disabled={push.pending}
+              onClick={push.sendTest}
+              className="flex min-h-11 w-full items-center px-4 py-3 text-left text-[15px] font-medium text-accent active:bg-tint disabled:opacity-40"
+            >
+              Send test
+            </button>
+            <button
+              type="button"
+              disabled={push.pending}
+              onClick={push.disable}
+              className="flex min-h-11 w-full items-center px-4 py-3 text-left text-[15px] font-medium text-danger active:bg-tint disabled:opacity-40"
+            >
+              Turn off
+            </button>
+          </div>
+        )}
+        {(push.result !== null || push.error !== null) && (
+          <div className="grid gap-2 border-t border-hairline py-3">
+            <InfoBanner message={push.result} />
+            <ErrorBanner message={push.error} />
+          </div>
+        )}
+      </div>
     </GroupSection>
   );
 }
