@@ -37,7 +37,13 @@ export class WebPushSender implements PushSender {
   private readonly vapid: VapidKeys;
   private readonly transport: typeof fetch;
 
-  constructor(subscriptions: SubscriptionStore, vapid: VapidKeys, transport: typeof fetch = fetch) {
+  // The default wraps the global fetch, because Workers throw "Illegal
+  // invocation" when fetch is called as a method of another object.
+  constructor(
+    subscriptions: SubscriptionStore,
+    vapid: VapidKeys,
+    transport: typeof fetch = (input, init) => fetch(input, init),
+  ) {
     this.subscriptions = subscriptions;
     this.vapid = vapid;
     this.transport = transport;
@@ -67,7 +73,7 @@ export class WebPushSender implements PushSender {
         await this.subscriptions.delete(target.endpoint);
         return false;
       }
-      if (!response.ok) console.error('push rejected', response.status);
+      if (!response.ok) console.error('push rejected', response.status, await response.text());
       return response.ok;
     } catch (error) {
       console.error('push failed', error instanceof Error ? error.message : 'unknown error');

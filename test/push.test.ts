@@ -107,4 +107,22 @@ describe('WebPushSender', () => {
 
     assert.equal(await sender.send(PAYLOAD), 0);
   });
+
+  it('calls the global fetch without a receiver, as Workers require', async () => {
+    const target = createSubscription('https://push.example/default');
+    const originalFetch = globalThis.fetch;
+    let receivers = 0;
+    globalThis.fetch = async function (this: typeof globalThis | undefined) {
+      if (this !== undefined && this !== globalThis) receivers += 1;
+      return new Response(null, { status: 201 });
+    };
+
+    try {
+      const sender = new WebPushSender(new FakeStore([target]), createVapid());
+      assert.equal(await sender.send(PAYLOAD), 1);
+      assert.equal(receivers, 0);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
 });
