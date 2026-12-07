@@ -11,6 +11,7 @@ import {
   useResource,
 } from '../hooks.ts';
 import { formatTime } from '../lib/format.ts';
+import { SquareStackIcon } from './icons.tsx';
 import { SwipeableRow } from './SwipeableRow.tsx';
 import {
   Button,
@@ -21,22 +22,10 @@ import {
   LoadFailure,
   NotificationListSkeleton,
   NotificationSkeletonRows,
-  SegmentedControl,
   SubpageHeader,
 } from './ui.tsx';
 
-const GROUPINGS = ['all', 'channels'] as const;
-type Grouping = (typeof GROUPINGS)[number];
-
-const GROUPING_LABELS: Record<Grouping, string> = {
-  all: 'All',
-  channels: 'By channel',
-};
-
-const GROUPING_OPTIONS = GROUPINGS.map((value) => ({
-  value,
-  label: GROUPING_LABELS[value],
-}));
+type Grouping = 'all' | 'channels';
 
 type SelectedChannel = { id: string; name: string };
 
@@ -187,10 +176,19 @@ function ChannelNotifications({
   );
 }
 
-function ChannelGroups({ onSelect }: { onSelect: (channel: SelectedChannel) => void }) {
+function useChannels() {
   const channels = useResource(channelsLoader);
   useRefreshTriggers(channels.reload);
+  return channels;
+}
 
+function ChannelGroups({
+  channels,
+  onSelect,
+}: {
+  channels: ReturnType<typeof useChannels>;
+  onSelect: (channel: SelectedChannel) => void;
+}) {
   if (channels.error !== null && channels.data === null) {
     return <LoadFailure error={channels.error} onRetry={channels.reload} />;
   }
@@ -236,9 +234,14 @@ export function NotificationsView() {
   const [grouping, setGrouping] = useState<Grouping>('all');
   const [selected, setSelected] = useState<SelectedChannel | null>(null);
   const allPaged = usePagedNotifications(null);
+  const channels = useChannels();
 
-  const handleGroupingChange = (next: Grouping) => {
-    setGrouping(next);
+  const byChannel = grouping === 'channels';
+  const refresh = byChannel ? channels.reload : allPaged.refresh;
+  const refreshing = byChannel ? channels.loading : allPaged.loading;
+
+  const toggleGrouping = () => {
+    setGrouping(byChannel ? 'all' : 'channels');
     setSelected(null);
   };
 
@@ -246,32 +249,37 @@ export function NotificationsView() {
     <div className="grid gap-4">
       {selected === null && (
         <div className="flex min-h-11 items-center justify-between gap-2">
-          <h1 className="sr-only">Notifications</h1>
-          <SegmentedControl
-            options={GROUPING_OPTIONS}
-            value={grouping}
-            onChange={handleGroupingChange}
-            ariaLabel="Group notifications"
-          />
-          {grouping === 'all' && (
+          <h1 className="text-[22px] leading-none font-bold tracking-tight text-ink">
+            Notifications
+          </h1>
+          <div className="-mr-2.5 flex items-center">
+            <Button
+              variant="ghost"
+              size="sm"
+              iconOnly
+              aria-label="Group by channel"
+              aria-pressed={byChannel}
+              onClick={toggleGrouping}
+            >
+              <SquareStackIcon size={20} filled={byChannel} />
+            </Button>
             <Button
               variant="ghost"
               size="sm"
               iconOnly
               aria-label="Refresh notifications"
-              loading={allPaged.loading}
-              onClick={allPaged.refresh}
-              className="-mr-2.5"
+              loading={refreshing}
+              onClick={refresh}
             >
               <ArrowClockwiseIcon size={18} />
             </Button>
-          )}
+          </div>
         </div>
       )}
-      {grouping === 'all' && <NotificationItems paged={allPaged} showChannel />}
-      {grouping === 'channels' &&
+      {!byChannel && <NotificationItems paged={allPaged} showChannel />}
+      {byChannel &&
         (selected === null ? (
-          <ChannelGroups onSelect={setSelected} />
+          <ChannelGroups channels={channels} onSelect={setSelected} />
         ) : (
           <ChannelNotifications channel={selected} onBack={() => setSelected(null)} />
         ))}

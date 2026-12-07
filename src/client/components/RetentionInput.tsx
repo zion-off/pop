@@ -1,7 +1,7 @@
-import { useId, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { retentionDaysSchema } from '../../shared/schemas.ts';
 import { useAction } from '../hooks.ts';
-import { Button, ErrorBanner } from './ui.tsx';
+import { ErrorBanner } from './ui.tsx';
 
 type Props = {
   label: string;
@@ -11,6 +11,8 @@ type Props = {
   defaultDays: number;
   onSave: (days: number | null) => Promise<void>;
 };
+
+const SAVE_DELAY_MS = 700;
 
 function parseDraft(draft: string, allowDefault: boolean): number | null | undefined {
   if (draft.trim() === '') return allowDefault ? null : undefined;
@@ -23,13 +25,38 @@ export function RetentionInput({ label, value, allowDefault, defaultDays, onSave
   const [draft, setDraft] = useState(value === null ? '' : String(value));
   const action = useAction();
   const parsed = parseDraft(draft, allowDefault);
-  const unchanged = parsed === value;
   const validationError = parsed === undefined ? 'Enter a whole number of days from 1.' : undefined;
+
+  const saved = useRef(value);
+  const latest = useRef({ parsed, onSave, run: action.run });
+  latest.current = { parsed, onSave, run: action.run };
+
+  const flush = useCallback(() => {
+    const { parsed: days, onSave: save, run } = latest.current;
+    if (days === undefined || days === saved.current) return;
+    const previous = saved.current;
+    saved.current = days;
+    void run(async () => {
+      try {
+        await save(days);
+      } catch (failure) {
+        saved.current = previous;
+        throw failure;
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    const timer = setTimeout(flush, SAVE_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [draft, flush]);
+
+  // Don't lose an edit that is still waiting out the delay when the user navigates away.
+  useEffect(() => flush, [flush]);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (parsed === undefined) return;
-    void action.run(() => onSave(parsed));
+    flush();
   };
 
   return (
@@ -48,21 +75,10 @@ export function RetentionInput({ label, value, allowDefault, defaultDays, onSave
             value={draft}
             placeholder={allowDefault ? String(defaultDays) : undefined}
             onChange={(event) => setDraft(event.target.value)}
-            className={`w-14 bg-transparent py-0.5 text-right text-[16px] caret-accent tabular-nums outline-none placeholder:text-ink-tertiary ${validationError !== undefined ? 'text-danger' : 'text-ink'}`}
+            onBlur={flush}
+            className={`w-14 [appearance:textfield] bg-transparent py-0.5 text-right text-[16px] caret-accent tabular-nums outline-none placeholder:text-ink-tertiary [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none ${validationError !== undefined ? 'text-danger' : 'text-ink'}`}
           />
           <span className="text-[15px] text-ink-secondary">days</span>
-          <Button
-            type="submit"
-            variant="ghost"
-            size="sm"
-            loading={action.pending}
-            disabled={parsed === undefined}
-            className={unchanged ? 'invisible' : ''}
-            aria-hidden={unchanged}
-            tabIndex={unchanged ? -1 : undefined}
-          >
-            Save
-          </Button>
         </div>
       </div>
       {validationError !== undefined && (

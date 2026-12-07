@@ -60,8 +60,8 @@ function glyphPolygon(): Point[] {
   return points;
 }
 
-// Polygon scaled and centered for an icon of the given size.
-function placedGlyph(size: number): Point[] {
+// Polygon scaled and centered for an image of the given size.
+function placedGlyph(width: number, height: number): Point[] {
   const points = glyphPolygon();
   const xs = points.map(([x]) => x);
   const ys = points.map(([, y]) => y);
@@ -71,18 +71,19 @@ function placedGlyph(size: number): Point[] {
     Math.min(...ys),
     Math.max(...ys),
   ];
-  const scale = (size * GLYPH_RATIO) / Math.max(maxX - minX, maxY - minY);
-  const offsetX = (size - (maxX - minX) * scale) / 2 - minX * scale;
-  const offsetY = (size - (maxY - minY) * scale) / 2 - minY * scale;
+  const scale = (Math.min(width, height) * GLYPH_RATIO) / Math.max(maxX - minX, maxY - minY);
+  const offsetX = (width - (maxX - minX) * scale) / 2 - minX * scale;
+  const offsetY = (height - (maxY - minY) * scale) / 2 - minY * scale;
   return points.map(([x, y]) => [x * scale + offsetX, y * scale + offsetY]);
 }
 
 // Fraction of each pixel covered by the polygon (nonzero winding, supersampled).
-function coverage(size: number): Float32Array {
-  const polygon = placedGlyph(size);
-  const hits = new Uint16Array(size * size);
-  const grid = size * SUPERSAMPLES;
-  for (let sy = 0; sy < grid; sy++) {
+function coverage(width: number, height: number): Float32Array {
+  const polygon = placedGlyph(width, height);
+  const hits = new Uint16Array(width * height);
+  const gridWidth = width * SUPERSAMPLES;
+  const gridHeight = height * SUPERSAMPLES;
+  for (let sy = 0; sy < gridHeight; sy++) {
     const y = (sy + 0.5) / SUPERSAMPLES;
     const crossings: { x: number; winding: number }[] = [];
     for (let k = 0; k < polygon.length; k++) {
@@ -98,23 +99,23 @@ function coverage(size: number): Float32Array {
       winding += crossings[k].winding;
       if (winding === 0) continue;
       const from = Math.max(0, Math.ceil(crossings[k].x * SUPERSAMPLES - 0.5));
-      const to = Math.min(grid, Math.ceil(crossings[k + 1].x * SUPERSAMPLES - 0.5));
+      const to = Math.min(gridWidth, Math.ceil(crossings[k + 1].x * SUPERSAMPLES - 0.5));
       for (let sx = from; sx < to; sx++)
-        hits[Math.floor(sy / SUPERSAMPLES) * size + Math.floor(sx / SUPERSAMPLES)]++;
+        hits[Math.floor(sy / SUPERSAMPLES) * width + Math.floor(sx / SUPERSAMPLES)]++;
     }
   }
   return Float32Array.from(hits, (count) => count / (SUPERSAMPLES * SUPERSAMPLES));
 }
 
-function renderPixels(size: number): Buffer {
-  const covered = coverage(size);
-  const rowLength = 1 + size * CHANNELS_PER_PIXEL;
-  const pixels = Buffer.alloc(rowLength * size);
-  for (let y = 0; y < size; y++) {
+function renderPixels(width: number, height: number): Buffer {
+  const covered = coverage(width, height);
+  const rowLength = 1 + width * CHANNELS_PER_PIXEL;
+  const pixels = Buffer.alloc(rowLength * height);
+  for (let y = 0; y < height; y++) {
     pixels[y * rowLength] = 0;
-    for (let x = 0; x < size; x++) {
-      const alpha = covered[y * size + x];
-      const t = (y + 0.5) / size;
+    for (let x = 0; x < width; x++) {
+      const alpha = covered[y * width + x];
+      const t = (y + 0.5) / height;
       for (let c = 0; c < CHANNELS_PER_PIXEL; c++) {
         const background = BACKGROUND.top[c] + (BACKGROUND.bottom[c] - BACKGROUND.top[c]) * t;
         const foreground = FOREGROUND.top[c] + (FOREGROUND.bottom[c] - FOREGROUND.top[c]) * t;
@@ -132,7 +133,7 @@ const hex = (rgb: readonly number[]) =>
 
 function faviconSvg(): string {
   const size = 512;
-  const path = placedGlyph(size)
+  const path = placedGlyph(size, size)
     .map(([x, y], k) => `${k === 0 ? 'M' : 'L'}${x.toFixed(2)} ${y.toFixed(2)}`)
     .join('');
   const radius = Math.round(size * FAVICON_CORNER_RATIO);
@@ -153,22 +154,22 @@ function faviconSvg(): string {
 `;
 }
 
-function encodePng(size: number): Buffer {
+function encodePng(width: number, height: number): Buffer {
   const header = Buffer.alloc(13);
-  header.writeUInt32BE(size, 0);
-  header.writeUInt32BE(size, 4);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
   header[8] = BIT_DEPTH;
   header[9] = RGB_COLOR_TYPE;
   return Buffer.concat([
     PNG_SIGNATURE,
     chunk('IHDR', header),
-    chunk('IDAT', deflateSync(renderPixels(size))),
+    chunk('IDAT', deflateSync(renderPixels(width, height))),
     chunk('IEND', Buffer.alloc(0)),
   ]);
 }
 
 for (const { file, size } of ICONS) {
-  writeFileSync(new URL(`../public/${file}`, import.meta.url), encodePng(size));
+  writeFileSync(new URL(`../public/${file}`, import.meta.url), encodePng(size, size));
 }
 
 writeFileSync(new URL('../public/favicon.svg', import.meta.url), faviconSvg());

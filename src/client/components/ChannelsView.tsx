@@ -175,7 +175,7 @@ function ChannelDetail({
       <GroupSection title="Retention">
         <div className="py-3">
           <RetentionInput
-            key={channel.retentionDays ?? 'default'}
+            key={channel.id}
             label="Keep for"
             value={channel.retentionDays}
             allowDefault

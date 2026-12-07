@@ -130,7 +130,6 @@ function RetentionSection() {
           )}
           {config.data !== null && (
             <RetentionInput
-              key={config.data.defaultRetentionDays}
               label="Keep for"
               value={config.data.defaultRetentionDays}
               allowDefault={false}
