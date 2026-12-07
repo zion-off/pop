@@ -12,7 +12,7 @@ const USAGE = `Usage: pop <command> [options]
 
 Commands:
   send [-c CHANNEL] [-t TITLE] [-q] [MESSAGE...]   Send a notification
-  login [CHANNEL]                                  Store the channel's API key in the system keystore
+  login [CHANNEL]                                  Store the channel's API key in the system keystore (or a private file)
   logout [CHANNEL]                                 Remove the channel's stored API key
   update                                           Replace this CLI with the latest version
 

@@ -1,21 +1,8 @@
-import { spawnSync } from 'node:child_process';
+import { KeystoreError, type KeyBackend } from './keystore-backend.ts';
+import { FileBackend } from './keystore-file.ts';
+import { BackendUnavailable, MacKeychain, SecretService } from './keystore-os.ts';
 
-const SERVICE = 'pop';
-
-export class KeystoreError extends Error {}
-
-interface Result {
-  status: number | null;
-  stdout: string;
-  stderr: string;
-  missing: boolean;
-}
-
-function run(cmd: string, args: string[], input?: string): Result {
-  const r = spawnSync(cmd, args, { input, encoding: 'utf8' });
-  const missing = (r.error as NodeJS.ErrnoException | undefined)?.code === 'ENOENT';
-  return { status: r.status, stdout: r.stdout ?? '', stderr: r.stderr ?? '', missing };
-}
+export { KeystoreError };
 
 function checkChannel(channel: string): void {
   if (!/^[\w.-]+$/.test(channel)) {
@@ -23,72 +10,54 @@ function checkChannel(channel: string): void {
   }
 }
 
-function unavailable(): never {
-  const hint =
-    process.platform === 'darwin'
-      ? 'the macOS `security` tool was not found'
-      : 'install `secret-tool` (libsecret-tools) and run a Secret Service provider such as GNOME Keyring';
-  throw new KeystoreError(`no keystore available: ${hint}. Set POP_KEY instead.`);
+export class Keystore {
+  private readonly preferred: KeyBackend;
+  private readonly fallback: KeyBackend;
+  private readonly warn: (msg: string) => void;
+
+  constructor(
+    preferred: KeyBackend,
+    fallback: KeyBackend,
+    warn: (msg: string) => void = (m) => process.stderr.write(`pop: ${m}\n`),
+  ) {
+    this.preferred = preferred;
+    this.fallback = fallback;
+    this.warn = warn;
+  }
+
+  set(channel: string, key: string): void {
+    checkChannel(channel);
+    try {
+      this.preferred.set(channel, key);
+    } catch (e) {
+      if (!(e instanceof BackendUnavailable)) throw e;
+      this.fallback.set(channel, key);
+      this.warn(
+        `${this.preferred.name} unavailable (${e.message}); stored the key in ${this.describe(this.fallback)}`,
+      );
+    }
+  }
+
+  get(channel: string): string | null {
+    checkChannel(channel);
+    return this.preferred.get(channel) ?? this.fallback.get(channel);
+  }
+
+  delete(channel: string): boolean {
+    checkChannel(channel);
+    const fromPreferred = this.preferred.delete(channel);
+    const fromFallback = this.fallback.delete(channel);
+    return fromPreferred || fromFallback;
+  }
+
+  private describe(backend: KeyBackend): string {
+    return backend instanceof FileBackend ? backend.path : backend.name;
+  }
 }
 
-// `security -i` reads commands from stdin, which keeps the key out of the process list.
-function macSet(channel: string, key: string): void {
-  if (!/^[\w.~-]+$/.test(key)) throw new KeystoreError('key contains unexpected characters');
-  const cmd = `add-generic-password -U -s ${SERVICE} -a ${channel} -w ${key}\n`;
-  const r = run('security', ['-i'], cmd);
-  if (r.missing) unavailable();
-  if (r.status !== 0) throw new KeystoreError(`keychain write failed: ${r.stderr.trim()}`);
-}
+const preferred = process.platform === 'darwin' ? new MacKeychain() : new SecretService();
+const keystore = new Keystore(preferred, new FileBackend());
 
-function macGet(channel: string): string | null {
-  const r = run('security', ['find-generic-password', '-s', SERVICE, '-a', channel, '-w']);
-  if (r.missing) return null;
-  return r.status === 0 ? r.stdout.trim() || null : null;
-}
-
-function macDelete(channel: string): boolean {
-  const r = run('security', ['delete-generic-password', '-s', SERVICE, '-a', channel]);
-  if (r.missing) unavailable();
-  return r.status === 0;
-}
-
-const attrs = (channel: string) => ['service', SERVICE, 'account', channel];
-
-function linuxSet(channel: string, key: string): void {
-  const r = run(
-    'secret-tool',
-    ['store', `--label=pop API key (${channel})`, ...attrs(channel)],
-    key,
-  );
-  if (r.missing) unavailable();
-  if (r.status !== 0) throw new KeystoreError(`secret service write failed: ${r.stderr.trim()}`);
-}
-
-function linuxGet(channel: string): string | null {
-  const r = run('secret-tool', ['lookup', ...attrs(channel)]);
-  if (r.missing) return null;
-  return r.status === 0 ? r.stdout.trim() || null : null;
-}
-
-function linuxDelete(channel: string): boolean {
-  const r = run('secret-tool', ['clear', ...attrs(channel)]);
-  if (r.missing) unavailable();
-  return r.status === 0;
-}
-
-const mac = process.platform === 'darwin';
-
-export function setKey(channel: string, key: string): void {
-  checkChannel(channel);
-  mac ? macSet(channel, key) : linuxSet(channel, key);
-}
-
-export function getKey(channel: string): string | null {
-  checkChannel(channel);
-  return mac ? macGet(channel) : linuxGet(channel);
-}
-
-export function deleteKey(channel: string): boolean {
-  checkChannel(channel);
-  return mac ? macDelete(channel) : linuxDelete(channel);
-}
+export const setKey = (channel: string, key: string): void => keystore.set(channel, key);
+export const getKey = (channel: string): string | null => keystore.get(channel);
+export const deleteKey = (channel: string): boolean => keystore.delete(channel);

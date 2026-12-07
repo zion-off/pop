@@ -42,7 +42,7 @@ pop logout deploys
 pop update                             # install the latest version
 ```
 
-Keys live in your system keystore, one per channel: the macOS Keychain, or the Secret Service on Linux (through `secret-tool`, from libsecret-tools). The name you pass to `login` is a label of your choosing. It doesn't have to match the channel's name in the app.
+Keys live in your system keystore, one per channel: the macOS Keychain, or the Secret Service on Linux (through `secret-tool`, from libsecret-tools). If there is no usable keystore, such as on a headless Linux box, `login` stores the key in `~/.config/pop/keys.json` (mode 600) and says so on stderr. The name you pass to `login` is a label of your choosing. It doesn't have to match the channel's name in the app.
 
 Which channel `send` uses comes from `-c`, then `POP_CHANNEL`, then `default`. `POP_KEY` is a key for a single run: if it's set, `send` uses it instead of any stored key, whatever the channel. That suits an agent or CI job that has one channel's key in its environment, or a server with no keyring. `POP_URL` points the CLI at a different server.
 
