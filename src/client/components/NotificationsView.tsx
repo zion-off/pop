@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { ArrowClockwiseIcon, CaretRightIcon } from '@phosphor-icons/react';
+import { useEffect, useRef, useState } from 'react';
+import { CaretRightIcon } from '@phosphor-icons/react';
 import { api } from '../api.ts';
 import type { PagedNotifications } from '../hooks.ts';
 import {
@@ -12,6 +12,8 @@ import {
 } from '../hooks.ts';
 import { formatTime } from '../lib/format.ts';
 import { SquareStackIcon } from './icons.tsx';
+import { PushBanner } from './PushBanner.tsx';
+import { Screen } from './Screen.tsx';
 import { SwipeableRow } from './SwipeableRow.tsx';
 import {
   Button,
@@ -28,6 +30,26 @@ import {
 type Grouping = 'all' | 'channels';
 
 type SelectedChannel = { id: string; name: string };
+
+// Calls onVisible when scrolled near, so the next page loads without a button.
+function LoadMoreSentinel({ onVisible, disabled }: { onVisible: () => void; disabled: boolean }) {
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const element = ref.current;
+    if (element === null || disabled) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) onVisible();
+      },
+      { rootMargin: '400px' },
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [onVisible, disabled]);
+
+  return <div ref={ref} aria-hidden="true" className="h-px" />;
+}
 
 function NotificationItems({
   paged,
@@ -101,12 +123,11 @@ function NotificationItems({
         })}
         {paged.loading && <NotificationSkeletonRows count={2} />}
       </ul>
-      {paged.hasMore && !paged.loading && (
-        <div className="flex justify-center">
-          <Button variant="secondary" size="sm" onClick={paged.loadMore}>
-            Load more
-          </Button>
-        </div>
+      {paged.hasMore && (
+        <LoadMoreSentinel
+          onVisible={paged.loadMore}
+          disabled={paged.loading || paged.error !== null}
+        />
       )}
     </div>
   );
@@ -122,7 +143,6 @@ function ChannelNotifications({
   const paged = usePagedNotifications(channel.id);
   const action = useAction();
   const [confirmOpen, setConfirmOpen] = useState(false);
-
   const confirmClear = () => {
     void action.run(async () => {
       await api.clearChannel(channel.id);
@@ -132,22 +152,16 @@ function ChannelNotifications({
   };
 
   return (
-    <div className="grid gap-4">
-      <SubpageHeader
-        title={channel.name}
-        backLabel="Back to channels"
-        onBack={onBack}
-        action={
-          <div className="flex shrink-0 items-center gap-1">
-            <Button
-              variant="ghost"
-              iconOnly
-              aria-label="Refresh"
-              loading={paged.loading}
-              onClick={paged.refresh}
-            >
-              <ArrowClockwiseIcon size={20} />
-            </Button>
+    <Screen
+      gap={4}
+      onRefresh={paged.refresh}
+      refreshBusy={paged.loading}
+      header={
+        <SubpageHeader
+          title={channel.name}
+          backLabel="Back to channels"
+          onBack={onBack}
+          action={
             <Button
               variant="ghost"
               size="lg"
@@ -156,10 +170,10 @@ function ChannelNotifications({
             >
               Clear
             </Button>
-          </div>
-        }
-      />
-
+          }
+        />
+      }
+    >
       {confirmOpen && (
         <InlineConfirm
           message={`Delete every notification in ${channel.name}? This cannot be undone.`}
@@ -172,7 +186,7 @@ function ChannelNotifications({
       )}
 
       <NotificationItems paged={paged} showChannel={false} />
-    </div>
+    </Screen>
   );
 }
 
@@ -245,9 +259,16 @@ export function NotificationsView() {
     setSelected(null);
   };
 
+  if (byChannel && selected !== null) {
+    return <ChannelNotifications channel={selected} onBack={() => setSelected(null)} />;
+  }
+
   return (
-    <div className="grid gap-4">
-      {selected === null && (
+    <Screen
+      gap={4}
+      onRefresh={refresh}
+      refreshBusy={refreshing}
+      header={
         <div className="flex min-h-11 items-center justify-between gap-2">
           <h1 className="text-[22px] leading-none font-bold tracking-tight text-ink">
             Notifications
@@ -263,26 +284,16 @@ export function NotificationsView() {
             >
               <SquareStackIcon size={20} filled={byChannel} />
             </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              iconOnly
-              aria-label="Refresh notifications"
-              loading={refreshing}
-              onClick={refresh}
-            >
-              <ArrowClockwiseIcon size={18} />
-            </Button>
           </div>
         </div>
+      }
+    >
+      <PushBanner />
+      {byChannel ? (
+        <ChannelGroups channels={channels} onSelect={setSelected} />
+      ) : (
+        <NotificationItems paged={allPaged} showChannel />
       )}
-      {!byChannel && <NotificationItems paged={allPaged} showChannel />}
-      {byChannel &&
-        (selected === null ? (
-          <ChannelGroups channels={channels} onSelect={setSelected} />
-        ) : (
-          <ChannelNotifications channel={selected} onBack={() => setSelected(null)} />
-        ))}
-    </div>
+    </Screen>
   );
 }

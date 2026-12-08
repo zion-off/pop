@@ -5,6 +5,7 @@ import { LIMITS } from '../../shared/limits.ts';
 import type { Channel } from '../../shared/schemas.ts';
 import { channelsLoader, configLoader, useAction, useResource } from '../hooks.ts';
 import { pluralize } from '../lib/format.ts';
+import { Screen } from './Screen.tsx';
 import { KeyList, RevealedKeyPage, type RevealedKey } from './Keys.tsx';
 import { RetentionInput } from './RetentionInput.tsx';
 import { SwipeableRow } from './SwipeableRow.tsx';
@@ -47,24 +48,28 @@ function NewChannelPage({
   };
 
   return (
-    <div className="grid gap-5">
-      <SubpageHeader
-        title="New channel"
-        backLabel="Back to channels"
-        onBack={onBack}
-        action={
-          <Button
-            type="submit"
-            form={formId}
-            variant="ghost"
-            size="lg"
-            loading={action.pending}
-            disabled={name.trim() === ''}
-          >
-            Save
-          </Button>
-        }
-      />
+    <Screen
+      gap={5}
+      header={
+        <SubpageHeader
+          title="New channel"
+          backLabel="Back to channels"
+          onBack={onBack}
+          action={
+            <Button
+              type="submit"
+              form={formId}
+              variant="ghost"
+              size="lg"
+              loading={action.pending}
+              disabled={name.trim() === ''}
+            >
+              Save
+            </Button>
+          }
+        />
+      }
+    >
       <form id={formId} onSubmit={submit} className="grid gap-4">
         <FieldInput
           aria-label="Channel name"
@@ -77,7 +82,7 @@ function NewChannelPage({
         />
         <ErrorBanner message={action.error} />
       </form>
-    </div>
+    </Screen>
   );
 }
 
@@ -106,24 +111,28 @@ function RenameChannelPage({
   };
 
   return (
-    <div className="grid gap-5">
-      <SubpageHeader
-        title="Rename channel"
-        backLabel="Back to channel"
-        onBack={onBack}
-        action={
-          <Button
-            type="submit"
-            form={formId}
-            variant="ghost"
-            size="lg"
-            loading={action.pending}
-            disabled={unchanged}
-          >
-            Save
-          </Button>
-        }
-      />
+    <Screen
+      gap={5}
+      header={
+        <SubpageHeader
+          title="Rename channel"
+          backLabel="Back to channel"
+          onBack={onBack}
+          action={
+            <Button
+              type="submit"
+              form={formId}
+              variant="ghost"
+              size="lg"
+              loading={action.pending}
+              disabled={unchanged}
+            >
+              Save
+            </Button>
+          }
+        />
+      }
+    >
       <form id={formId} onSubmit={submit} className="grid gap-4">
         <FieldInput
           aria-label="Channel name"
@@ -136,7 +145,7 @@ function RenameChannelPage({
         />
         <ErrorBanner message={action.error} />
       </form>
-    </div>
+    </Screen>
   );
 }
 
@@ -158,18 +167,21 @@ function ChannelDetail({
   onKeyIssued,
 }: DetailProps) {
   return (
-    <div className="grid gap-6">
-      <SubpageHeader
-        title={channel.name}
-        backLabel="Back to channels"
-        onBack={onBack}
-        action={
-          <Button variant="ghost" size="lg" onClick={onRename}>
-            Edit
-          </Button>
-        }
-      />
-
+    <Screen
+      gap={6}
+      header={
+        <SubpageHeader
+          title={channel.name}
+          backLabel="Back to channels"
+          onBack={onBack}
+          action={
+            <Button variant="ghost" size="lg" onClick={onRename}>
+              Edit
+            </Button>
+          }
+        />
+      }
+    >
       <KeyList channel={channel} onChanged={onChanged} onKeyIssued={onKeyIssued} />
 
       <GroupSection title="Retention">
@@ -187,7 +199,7 @@ function ChannelDetail({
           />
         </div>
       </GroupSection>
-    </div>
+    </Screen>
   );
 }
 
@@ -218,26 +230,34 @@ export function ChannelsView() {
     });
 
   if (channels.error !== null && channels.data === null) {
-    return <LoadFailure error={channels.error} onRetry={channels.reload} />;
+    return (
+      <Screen>
+        <LoadFailure error={channels.error} onRetry={channels.reload} />
+      </Screen>
+    );
   }
   if (channels.data === null || config.data === null) {
     return (
-      <div className="grid gap-4">
-        <div className="flex min-h-11 items-center justify-between gap-2">
-          <h1 className="text-[22px] leading-none font-bold tracking-tight text-ink">Channels</h1>
-          <Button
-            variant="ghost"
-            size="sm"
-            iconOnly
-            aria-label="New channel"
-            disabled
-            className="-mr-2.5"
-          >
-            <PlusIcon size={20} />
-          </Button>
-        </div>
+      <Screen
+        gap={4}
+        header={
+          <div className="flex min-h-11 items-center justify-between gap-2">
+            <h1 className="text-[22px] leading-none font-bold tracking-tight text-ink">Channels</h1>
+            <Button
+              variant="ghost"
+              size="sm"
+              iconOnly
+              aria-label="New channel"
+              disabled
+              className="-mr-2.5"
+            >
+              <PlusIcon size={20} />
+            </Button>
+          </div>
+        }
+      >
         <ChannelListSkeleton />
-      </div>
+      </Screen>
     );
   }
 
@@ -296,21 +316,26 @@ export function ChannelsView() {
   }
 
   return (
-    <div className="grid gap-4">
-      <div className="flex min-h-11 items-center justify-between gap-2">
-        <h1 className="text-[22px] leading-none font-bold tracking-tight text-ink">Channels</h1>
-        <Button
-          variant="ghost"
-          size="sm"
-          iconOnly
-          aria-label="New channel"
-          onClick={() => setScreen({ view: 'create' })}
-          className="-mr-2.5"
-        >
-          <PlusIcon size={20} />
-        </Button>
-      </div>
-
+    <Screen
+      gap={4}
+      onRefresh={reload}
+      refreshBusy={channels.loading || config.loading}
+      header={
+        <div className="flex min-h-11 items-center justify-between gap-2">
+          <h1 className="text-[22px] leading-none font-bold tracking-tight text-ink">Channels</h1>
+          <Button
+            variant="ghost"
+            size="sm"
+            iconOnly
+            aria-label="New channel"
+            onClick={() => setScreen({ view: 'create' })}
+            className="-mr-2.5"
+          >
+            <PlusIcon size={20} />
+          </Button>
+        </div>
+      }
+    >
       {channels.data.channels.length === 0 ? (
         <EmptyState
           title="No channels yet"
@@ -346,6 +371,6 @@ export function ChannelsView() {
         </ul>
       )}
       <ErrorBanner message={deleteAction.error} />
-    </div>
+    </Screen>
   );
 }

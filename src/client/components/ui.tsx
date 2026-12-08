@@ -1,12 +1,5 @@
 import { useId, useState, type ComponentPropsWithoutRef, type ReactNode } from 'react';
-import {
-  ArrowClockwiseIcon,
-  CaretLeftIcon,
-  EyeIcon,
-  EyeSlashIcon,
-  InfoIcon,
-  WarningCircleIcon,
-} from '@phosphor-icons/react';
+import { CaretLeftIcon, EyeIcon, EyeSlashIcon, WarningIcon } from '@phosphor-icons/react';
 import { SpringPillTrack, type PillOption } from './SpringPillTrack.tsx';
 
 type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'destructive';
@@ -186,15 +179,36 @@ export function StatusDot({ tone, label }: { tone: StatusTone; label: string }) 
   );
 }
 
+// Errors from an action show as an iOS alert. It reappears for each new failure.
 export function ErrorBanner({ message }: { message: string | null }) {
-  if (message === null) return null;
+  const [dismissed, setDismissed] = useState<string | null>(null);
+  if (message === null) {
+    if (dismissed !== null) setDismissed(null);
+    return null;
+  }
+  if (dismissed === message) return null;
   return (
-    <div
-      role="alert"
-      className="flex items-start gap-2.5 rounded-lg bg-danger-tint px-3.5 py-2.5 text-[14px] text-danger"
-    >
-      <WarningCircleIcon size={18} weight="fill" className="mt-0.5 shrink-0" />
-      <span>{message}</span>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-10">
+      <div
+        role="alertdialog"
+        aria-modal="true"
+        aria-label="Error"
+        className="ios-alert squircle w-[270px] overflow-hidden bg-surface-elevated text-center"
+        style={{ borderRadius: 14 }}
+      >
+        <div className="grid gap-1 px-4 pt-5 pb-4">
+          <p className="text-[17px] leading-snug font-semibold text-ink">Something Went Wrong</p>
+          <p className="text-[13px] leading-snug break-words text-ink">{message}</p>
+        </div>
+        <button
+          type="button"
+          autoFocus
+          onClick={() => setDismissed(message)}
+          className="min-h-11 w-full border-t border-hairline text-[17px] font-semibold text-accent active:bg-tint"
+        >
+          OK
+        </button>
+      </div>
     </div>
   );
 }
@@ -202,13 +216,9 @@ export function ErrorBanner({ message }: { message: string | null }) {
 export function InfoBanner({ message }: { message: string | null }) {
   if (message === null) return null;
   return (
-    <div
-      role="status"
-      className="flex items-start gap-2.5 rounded-lg bg-accent-tint px-3.5 py-2.5 text-[14px] text-accent"
-    >
-      <InfoIcon size={18} weight="fill" className="mt-0.5 shrink-0" />
-      <span>{message}</span>
-    </div>
+    <p role="status" className="text-[13px] text-ink-secondary">
+      {message}
+    </p>
   );
 }
 
@@ -236,33 +246,31 @@ type RetryProps = { error: string; onRetry: () => void };
 
 export function InlineLoadFailure({ error, onRetry }: RetryProps) {
   return (
-    <div
-      role="alert"
-      className="flex items-center justify-between gap-3 rounded-lg bg-danger-tint px-3.5 py-2.5 text-[14px] text-danger"
-    >
-      <div className="flex items-start gap-2">
-        <WarningCircleIcon size={18} weight="fill" className="mt-0.5 shrink-0" />
-        <span>{error}</span>
-      </div>
-      <button type="button" onClick={onRetry} className="shrink-0 font-medium underline">
-        Retry
+    <div role="alert" className="flex items-center justify-between gap-3 text-[13px]">
+      <span className="text-ink-secondary">{error}</span>
+      <button type="button" onClick={onRetry} className="shrink-0 text-accent active:opacity-60">
+        Try Again
       </button>
     </div>
   );
 }
 
+// Modeled on iOS "content unavailable" screens: quiet glyph, title, description, text button.
 export function LoadFailure({ error, onRetry }: RetryProps) {
   return (
-    <div className="grid justify-items-center gap-3 py-12 text-center">
-      <WarningCircleIcon size={28} className="text-danger" />
+    <div className="grid justify-items-center gap-4 py-16 text-center">
+      <WarningIcon size={44} className="text-ink-tertiary" />
       <div className="grid gap-1">
-        <p className="text-[16px] font-semibold text-ink">Unable to load</p>
-        <p className="text-[14px] text-ink-secondary">{error}</p>
+        <p className="text-[20px] font-semibold text-ink">Unable to Load</p>
+        <p className="max-w-xs text-[15px] text-ink-secondary">{error}</p>
       </div>
-      <Button variant="secondary" size="sm" onClick={onRetry}>
-        <ArrowClockwiseIcon size={16} />
-        Retry
-      </Button>
+      <button
+        type="button"
+        onClick={onRetry}
+        className="min-h-11 px-3 text-[17px] text-accent active:opacity-60"
+      >
+        Try Again
+      </button>
     </div>
   );
 }
@@ -446,6 +454,32 @@ export function DestructiveActionRow({
       className="-mx-4 min-h-11 px-4 py-3 text-center text-[15px] font-medium text-danger active:bg-tint disabled:opacity-40"
     >
       {label}
+    </button>
+  );
+}
+
+type SwitchProps = {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  disabled?: boolean;
+  label: string;
+};
+
+export function Switch({ checked, onChange, disabled = false, label }: SwitchProps) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      disabled={disabled}
+      onClick={() => onChange(!checked)}
+      className={`relative h-[31px] w-[51px] shrink-0 rounded-full transition-colors duration-200 disabled:opacity-40 ${checked ? 'bg-success' : 'bg-ink-secondary/30'}`}
+    >
+      <span
+        aria-hidden="true"
+        className={`absolute top-0.5 left-0.5 size-[27px] rounded-full bg-white shadow-sm transition-transform duration-200 ${checked ? 'translate-x-5' : ''}`}
+      />
     </button>
   );
 }

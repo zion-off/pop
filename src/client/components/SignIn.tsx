@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react';
-import { FingerprintIcon } from '@phosphor-icons/react';
 import { useAction } from '../hooks.ts';
 import { registerPasskey, signIn } from '../lib/passkeys.ts';
-import { Button, ErrorBanner, SecretInput } from './ui.tsx';
+import { FaceIdIcon } from './icons.tsx';
+import { ErrorBanner, SecretInput } from './ui.tsx';
 
 type Props = { registered: boolean; onAuthenticated: () => void };
 
@@ -20,40 +20,38 @@ export function SignIn({ registered, onAuthenticated }: Props) {
   };
 
   return (
-    <main className="mx-auto grid min-h-dvh max-w-sm content-center gap-6 px-4 pt-[calc(2.5rem+env(safe-area-inset-top))] pb-[calc(2.5rem+env(safe-area-inset-bottom))]">
-      <div className="grid gap-1.5">
-        <h1 className="text-[24px] font-semibold text-ink">
-          {registered ? 'Sign in' : 'First-time setup'}
+    <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center px-4 pt-[env(safe-area-inset-top)] pb-[calc(4rem+env(safe-area-inset-bottom))]">
+      <form onSubmit={submit} className="grid justify-items-center gap-3 text-center">
+        <span className="mb-3 text-accent">
+          <FaceIdIcon size={64} />
+        </span>
+        <h1 className="text-[28px] leading-tight font-bold tracking-tight text-ink">
+          {registered ? 'Sign In' : 'First-Time Setup'}
         </h1>
-        <p className="text-[15px] text-ink-secondary">
+        <p className="max-w-[17rem] text-[15px] text-ink-secondary">
           {registered
-            ? 'Sign in with Face ID to view your notifications.'
-            : 'Enter the setup token, then register this device with Face ID.'}
+            ? 'Unlock with your passkey to view your notifications.'
+            : 'Enter the setup token, then create a passkey for this device.'}
         </p>
-      </div>
-
-      <form onSubmit={submit} className="grid gap-4">
         {!registered && (
-          <SecretInput
-            label="Setup token"
-            value={setupToken}
-            onValueChange={setSetupToken}
-            autoComplete="off"
-            required
-          />
+          <div className="mt-3 w-full text-left">
+            <SecretInput
+              label="Setup token"
+              value={setupToken}
+              onValueChange={setSetupToken}
+              autoComplete="off"
+              required
+            />
+          </div>
         )}
         <ErrorBanner message={action.error} />
-        <div className="flex">
-          <Button
-            type="submit"
-            variant="primary"
-            loading={action.pending}
-            disabled={!registered && setupToken.trim() === ''}
-          >
-            <FingerprintIcon size={18} />
-            {registered ? 'Sign in' : 'Register with Face ID'}
-          </Button>
-        </div>
+        <button
+          type="submit"
+          disabled={action.pending || (!registered && setupToken.trim() === '')}
+          className="mt-3 min-h-11 rounded-full bg-surface-subtle px-6 text-[17px] font-semibold text-ink active:opacity-60 disabled:opacity-40"
+        >
+          {registered ? 'Unlock' : 'Continue'}
+        </button>
       </form>
     </main>
   );

@@ -6,6 +6,7 @@ import { useAction } from '../hooks.ts';
 import { formatTime } from '../lib/format.ts';
 import { SwipeableRow } from './SwipeableRow.tsx';
 import { Button, ErrorBanner, GroupSection, StatusDot } from './ui.tsx';
+import { Screen } from './Screen.tsx';
 
 export type RevealedKey = { channelName: string; key: string };
 
@@ -39,19 +40,22 @@ export function RevealedKeyPage({
     });
 
   return (
-    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6">
-      <div className="grid min-h-11 grid-cols-[1fr_auto_1fr] items-center gap-2">
-        <div />
-        <h2 className="min-w-0 truncate text-center text-[17px] leading-none font-semibold text-ink">
-          New key
-        </h2>
-        <div className="-mr-3.5 flex justify-end">
-          <Button variant="ghost" size="lg" onClick={onDismiss}>
-            Done
-          </Button>
+    <Screen
+      gap={6}
+      header={
+        <div className="grid min-h-11 grid-cols-[1fr_auto_1fr] items-center gap-2">
+          <div />
+          <h2 className="min-w-0 truncate text-center text-[17px] leading-none font-semibold text-ink">
+            New key
+          </h2>
+          <div className="-mr-3.5 flex justify-end">
+            <Button variant="ghost" size="lg" onClick={onDismiss}>
+              Done
+            </Button>
+          </div>
         </div>
-      </div>
-
+      }
+    >
       <p className="text-[14px] text-ink-secondary">
         Copy this key for <span className="font-medium text-ink">{revealed.channelName}</span> now.
         It will not be shown again.
@@ -93,7 +97,7 @@ export function RevealedKeyPage({
       </GroupSection>
 
       <ErrorBanner message={action.error} />
-    </div>
+    </Screen>
   );
 }
 

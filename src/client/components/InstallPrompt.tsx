@@ -8,7 +8,7 @@ const STEPS = [
 
 export function InstallPrompt() {
   return (
-    <main className="mx-auto grid min-h-dvh max-w-md content-center gap-6 px-4 pt-[calc(2.5rem+env(safe-area-inset-top))] pb-[calc(2.5rem+env(safe-area-inset-bottom))]">
+    <main className="mx-auto grid min-h-dvh max-w-md content-center gap-6 px-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-[calc(2.5rem+env(safe-area-inset-bottom))]">
       <div className="grid gap-1.5">
         <h1 className="text-[24px] font-semibold text-ink">Add to Home Screen</h1>
         <p className="text-[15px] text-ink-secondary">

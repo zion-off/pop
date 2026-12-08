@@ -83,10 +83,37 @@
 
   body {
     margin: 0;
+    overscroll-behavior: none;
     min-height: 100dvh;
     background-color: var(--surface-base);
     color: var(--text-primary);
     padding-left: env(safe-area-inset-left);
     padding-right: env(safe-area-inset-right);
   }
+}
+
+@keyframes ios-spinner {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.ios-spinner {
+  animation: ios-spinner 0.8s steps(8) infinite;
+}
+
+.squircle {
+  border-radius: 24px;
+  corner-shape: squircle;
+}
+
+@keyframes ios-alert-in {
+  from {
+    opacity: 0;
+    transform: scale(1.12);
+  }
+}
+
+.ios-alert {
+  animation: ios-alert-in 0.2s ease-out;
 }

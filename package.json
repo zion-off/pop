@@ -8,6 +8,7 @@
   "packageManager": "pnpm@11.5.0",
   "scripts": {
     "dev": "vite",
+    "dev:mock": "vite --config vite.mock.config.ts",
     "build": "vite build && vite build --config vite.sw.config.ts && pnpm build:cli",
     "build:cli": "esbuild src/cli/pop.ts --bundle --platform=node --target=node18 --format=cjs --outfile=dist/client/pop",
     "keygen": "node scripts/keygen.ts",

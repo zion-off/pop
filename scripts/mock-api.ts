@@ -1,0 +1,202 @@
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { Plugin } from 'vite';
+import type { Channel, StoredNotification } from '../src/shared/schemas.ts';
+
+// In-memory fake of the worker API for previewing UI without wrangler, D1 or passkeys.
+// Switch scenarios at runtime: http://localhost:5173/__mock?scenario=empty
+
+const SCENARIOS = ['full', 'empty', 'signed-out', 'unregistered', 'error'] as const;
+type Scenario = (typeof SCENARIOS)[number];
+
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+
+type Store = { channels: Channel[]; notifications: StoredNotification[]; retention: number };
+
+function seed(scenario: Scenario): Store {
+  if (scenario === 'empty') return { channels: [], notifications: [], retention: 30 };
+  const now = Date.now();
+  const channels: Channel[] = [
+    ['deploys', 12],
+    ['backups', 4],
+    ['alerts', 7],
+  ].map(([name, notificationCount], index) => ({
+    id: `ch_${index}`,
+    name: String(name),
+    retentionDays: index === 1 ? 7 : null,
+    createdAt: now - (index + 3) * DAY,
+    notificationCount: Number(notificationCount),
+    keys: [{ id: `key_${index}`, hint: `…a${index}f3`, createdAt: now - 2 * DAY, revokedAt: null }],
+  }));
+  const samples: [number, string, string][] = [
+    [0, 'Deploy succeeded', 'main @ 3f9c1ab is live on production.'],
+    [2, 'Backup finished', 'Nightly snapshot completed in 4m 12s (1.8 GB).'],
+    [
+      0,
+      'Deploy failed',
+      'Build step exited with code 1. Check the CI logs for the full stack trace.',
+    ],
+    [1, 'Backup finished', 'Nightly snapshot completed in 3m 58s (1.8 GB).'],
+    [2, 'Disk usage high', 'Volume /data is at 91% capacity.'],
+    [0, 'Deploy succeeded', 'main @ 77de02c is live on production.'],
+  ];
+  const notifications = Array.from({ length: 40 }, (_, index) => {
+    const [channelIndex, title, message] = samples[index % samples.length]!;
+    return {
+      id: 1000 - index,
+      channelId: `ch_${channelIndex}`,
+      channelName: channels[channelIndex]!.name,
+      title,
+      message,
+      createdAt: now - index * 47 * MINUTE,
+    };
+  });
+  return { channels, notifications, retention: 30 };
+}
+
+let scenario: Scenario = SCENARIOS.includes(process.env.MOCK_SCENARIO as Scenario)
+  ? (process.env.MOCK_SCENARIO as Scenario)
+  : 'full';
+let store = seed(scenario);
+let signedIn = scenario !== 'signed-out' && scenario !== 'unregistered';
+let nextId = 5000;
+
+function json(res: ServerResponse, status: number, body: unknown): void {
+  res.statusCode = status;
+  res.setHeader('Content-Type', 'application/json');
+  res.end(JSON.stringify(body));
+}
+
+async function readBody(req: IncomingMessage): Promise<Record<string, unknown>> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of req) chunks.push(chunk as Buffer);
+  const text = Buffer.concat(chunks).toString();
+  return text === '' ? {} : (JSON.parse(text) as Record<string, unknown>);
+}
+
+async function handle(method: string, url: URL, req: IncomingMessage, res: ServerResponse) {
+  const path = url.pathname.replace(/^\/api/, '');
+  const ok = () => json(res, 200, { ok: true });
+
+  if (path === '/auth/state') {
+    return json(res, 200, { registered: scenario !== 'unregistered', authenticated: signedIn });
+  }
+  if (path === '/auth/logout') {
+    signedIn = false;
+    return ok();
+  }
+  if (path.startsWith('/auth/')) {
+    signedIn = true;
+    return ok();
+  }
+  if (!signedIn) return json(res, 401, { error: 'Not signed in' });
+  if (scenario === 'error') return json(res, 500, { error: 'Mock failure' });
+
+  if (path === '/config') {
+    return json(res, 200, { vapidPublicKey: 'mock', defaultRetentionDays: store.retention });
+  }
+  if (path === '/settings') {
+    const body = await readBody(req);
+    store.retention = Number(body.defaultRetentionDays);
+    return ok();
+  }
+  if (path === '/passkeys') {
+    return json(res, 200, { passkeys: [{ id: 'pk_1', createdAt: Date.now() - 9 * DAY }] });
+  }
+  if (path === '/push/test') return json(res, 200, { delivered: 1 });
+  if (path.startsWith('/push/')) return ok();
+
+  if (path === '/channels' && method === 'GET') return json(res, 200, { channels: store.channels });
+  if (path === '/channels' && method === 'POST') {
+    const body = await readBody(req);
+    const channel: Channel = {
+      id: `ch_${nextId++}`,
+      name: String(body.name),
+      retentionDays: null,
+      createdAt: Date.now(),
+      notificationCount: 0,
+      keys: [],
+    };
+    store.channels.unshift(channel);
+    return json(res, 200, { channel, key: { id: `key_${nextId++}`, key: 'pop_mock_secret_key' } });
+  }
+  const channelMatch = /^\/channels\/([^/]+)(\/keys|\/notifications)?$/.exec(path);
+  if (channelMatch) {
+    const [, id, sub] = channelMatch;
+    const channel = store.channels.find((candidate) => candidate.id === id);
+    if (channel === undefined) return json(res, 404, { error: 'Channel not found' });
+    if (sub === '/keys') {
+      const key = { id: `key_${nextId++}`, key: 'pop_mock_secret_key' };
+      channel.keys.push({ id: key.id, hint: '…mock', createdAt: Date.now(), revokedAt: null });
+      return json(res, 200, { key });
+    }
+    if (sub === '/notifications') {
+      store.notifications = store.notifications.filter((item) => item.channelId !== id);
+      channel.notificationCount = 0;
+      return ok();
+    }
+    if (method === 'PATCH') {
+      Object.assign(channel, await readBody(req));
+      return json(res, 200, { channel });
+    }
+    store.channels = store.channels.filter((candidate) => candidate.id !== id);
+    return ok();
+  }
+  const keyMatch = /^\/keys\/([^/]+)$/.exec(path);
+  if (keyMatch) {
+    for (const channel of store.channels) {
+      for (const key of channel.keys) if (key.id === keyMatch[1]) key.revokedAt = Date.now();
+    }
+    return ok();
+  }
+
+  if (path === '/notifications' && method === 'GET') {
+    const channel = url.searchParams.get('channel');
+    const before = Number(url.searchParams.get('before') ?? Infinity);
+    const matching = store.notifications.filter(
+      (item) => (channel === null || item.channelId === channel) && item.id < before,
+    );
+    const items = matching.slice(0, 30);
+    const nextBefore = matching.length > 30 ? items[items.length - 1]!.id : null;
+    return json(res, 200, { items, nextBefore });
+  }
+  const notificationMatch = /^\/notifications\/(\d+)$/.exec(path);
+  if (notificationMatch) {
+    store.notifications = store.notifications.filter(
+      (item) => item.id !== Number(notificationMatch[1]),
+    );
+    return ok();
+  }
+  return json(res, 404, { error: `No mock for ${method} ${path}` });
+}
+
+export function mockApi(): Plugin {
+  return {
+    name: 'pop-mock-api',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const url = new URL(req.url ?? '/', 'http://localhost');
+        if (url.pathname === '/__mock') {
+          const requested = url.searchParams.get('scenario') as Scenario | null;
+          if (requested !== null && SCENARIOS.includes(requested)) {
+            scenario = requested;
+            store = seed(scenario);
+            signedIn = scenario !== 'signed-out' && scenario !== 'unregistered';
+          }
+          res.setHeader('Content-Type', 'text/html');
+          res.end(
+            `<p>Scenario: <b>${scenario}</b></p>` +
+              SCENARIOS.map((s) => `<a href="/__mock?scenario=${s}">${s}</a>`).join(' · ') +
+              '<p><a href="/">Open app</a></p>',
+          );
+          return;
+        }
+        if (!url.pathname.startsWith('/api/')) return next();
+        handle(req.method ?? 'GET', url, req, res).catch((error: Error) =>
+          json(res, 500, { error: error.message }),
+        );
+      });
+    },
+  };
+}
