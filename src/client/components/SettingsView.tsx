@@ -236,7 +236,7 @@ function AccountSection({ onSignedOut }: { onSignedOut: () => void }) {
     <GroupSection title="Account">
       <div className="flex items-center justify-between gap-3 py-3">
         <span className="text-[15px] text-ink">This device</span>
-        <Button variant="destructive" loading={action.pending} onClick={signOut}>
+        <Button className="text-danger!" loading={action.pending} onClick={signOut}>
           Sign out
         </Button>
       </div>

@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useState, type FormEvent } from 'react';
 import {
   CaretRightIcon,
   DotsThreeIcon,
@@ -243,22 +243,35 @@ function channelSummary(channel: Channel, defaultDays: number): string {
   return `${pluralize(channel.notificationCount, 'notification')} · ${days}d · ${pluralize(activeKeys, 'key')}`;
 }
 
-export function ChannelsView() {
+export function ChannelsView({ onNavHiddenChange }: { onNavHiddenChange: (hidden: boolean) => void }) {
   const confirm = useConfirm();
   return (
     <>
-      <ChannelsScreens askConfirm={confirm.ask} />
+      <ChannelsScreens askConfirm={confirm.ask} onNavHiddenChange={onNavHiddenChange} />
       {confirm.dialog}
     </>
   );
 }
 
-function ChannelsScreens({ askConfirm }: { askConfirm: (request: ConfirmRequest) => void }) {
+function ChannelsScreens({
+  askConfirm,
+  onNavHiddenChange,
+}: {
+  askConfirm: (request: ConfirmRequest) => void;
+  onNavHiddenChange: (hidden: boolean) => void;
+}) {
   const channels = useResource(channelsLoader);
   const config = useResource(configLoader);
   const [screen, setScreen] = useState<ChannelScreen>({ view: 'list' });
   const [revealed, setRevealed] = useState<RevealedKey | null>(null);
   const [swipedId, setSwipedId] = useState<string | null>(null);
+
+  // Hidden on any page above the list, like a tab bar on a detail screen.
+  const navHidden = screen.view !== 'list' || revealed !== null;
+  useEffect(() => {
+    onNavHiddenChange(navHidden);
+    return () => onNavHiddenChange(false);
+  }, [navHidden, onNavHiddenChange]);
 
   const reload = () => {
     channels.reload();

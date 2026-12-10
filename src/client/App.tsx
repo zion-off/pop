@@ -35,6 +35,7 @@ function NotificationsTab({ notificationId }: { notificationId: number | null })
 
 function Main({ onSignedOut }: { onSignedOut: () => void }) {
   const { route, notificationId } = useRoute();
+  const [channelPageOpen, setChannelPageOpen] = useState(false);
 
   useEffect(() => {
     resyncPush().catch((error: Error) => console.error('push resync failed', error.message));
@@ -43,10 +44,10 @@ function Main({ onSignedOut }: { onSignedOut: () => void }) {
   return (
     <>
       {route === 'notifications' && <NotificationsTab notificationId={notificationId} />}
-      {route === 'channels' && <ChannelsView />}
+      {route === 'channels' && <ChannelsView onNavHiddenChange={setChannelPageOpen} />}
       {route === 'settings' && <SettingsView onSignedOut={onSignedOut} />}
-      {/* Hidden on a notification, like a tab bar on a detail screen. */}
-      {notificationId === null && <FloatingNav route={route} />}
+      {/* Hidden on a notification or channel page, like a tab bar on a detail screen. */}
+      {notificationId === null && !(route === 'channels' && channelPageOpen) && <FloatingNav route={route} />}
     </>
   );
 }
