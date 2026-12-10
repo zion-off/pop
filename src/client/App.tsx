@@ -47,7 +47,9 @@ function Main({ onSignedOut }: { onSignedOut: () => void }) {
       {route === 'channels' && <ChannelsView onNavHiddenChange={setChannelPageOpen} />}
       {route === 'settings' && <SettingsView onSignedOut={onSignedOut} />}
       {/* Hidden on a notification or channel page, like a tab bar on a detail screen. */}
-      {notificationId === null && !(route === 'channels' && channelPageOpen) && <FloatingNav route={route} />}
+      {notificationId === null && !(route === 'channels' && channelPageOpen) && (
+        <FloatingNav route={route} />
+      )}
     </>
   );
 }

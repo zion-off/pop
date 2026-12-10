@@ -6,6 +6,7 @@ import { GlassTextarea } from '@/components/liquid-glass/glass-textarea';
 import { GlassTabs } from '@/components/liquid-glass/glass-tabs';
 import { GlassButton } from '@/components/liquid-glass/glass-button';
 import { toast } from '@/components/liquid-glass/glass-toast';
+import { RefreshIcon } from './icons.tsx';
 import { Switch as GlassSwitch } from '@/components/liquid-glass/controls/Switch';
 import {
   GlassDialog,
@@ -62,6 +63,19 @@ export function Button({
     >
       {children}
     </GlassButton>
+  );
+}
+
+// Pull to refresh is a touch gesture; wide screens get a button in its place.
+export function RefreshButton({ onClick, busy }: { onClick: () => void; busy: boolean }) {
+  return (
+    <div className="hidden md:block">
+      <Button variant="ghost" iconOnly aria-label="Refresh" disabled={busy} onClick={onClick}>
+        <span className={busy ? 'animate-spin' : undefined}>
+          <RefreshIcon size={20} />
+        </span>
+      </Button>
+    </div>
   );
 }
 

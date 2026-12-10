@@ -26,6 +26,7 @@ import { RetentionInput } from './RetentionInput.tsx';
 import { SwipeableRow } from './SwipeableRow.tsx';
 import {
   Button,
+  RefreshButton,
   ChannelListSkeleton,
   EmptyState,
   ErrorBanner,
@@ -243,7 +244,11 @@ function channelSummary(channel: Channel, defaultDays: number): string {
   return `${pluralize(channel.notificationCount, 'notification')} · ${days}d · ${pluralize(activeKeys, 'key')}`;
 }
 
-export function ChannelsView({ onNavHiddenChange }: { onNavHiddenChange: (hidden: boolean) => void }) {
+export function ChannelsView({
+  onNavHiddenChange,
+}: {
+  onNavHiddenChange: (hidden: boolean) => void;
+}) {
   const confirm = useConfirm();
   return (
     <>
@@ -380,14 +385,17 @@ function ChannelsScreens({
       header={
         <div className="flex min-h-11 items-center justify-between gap-2">
           <h1 className="text-[22px] leading-none font-bold tracking-tight text-ink">Channels</h1>
-          <Button
-            variant="ghost"
-            iconOnly
-            aria-label="New channel"
-            onClick={() => setScreen({ view: 'create' })}
-          >
-            <PlusIcon size={22} />
-          </Button>
+          <div className="flex items-center gap-2">
+            <RefreshButton onClick={reload} busy={channels.loading || config.loading} />
+            <Button
+              variant="ghost"
+              iconOnly
+              aria-label="New channel"
+              onClick={() => setScreen({ view: 'create' })}
+            >
+              <PlusIcon size={22} />
+            </Button>
+          </div>
         </div>
       }
     >

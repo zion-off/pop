@@ -19,6 +19,7 @@ import { Screen } from './Screen.tsx';
 import { SwipeableRow } from './SwipeableRow.tsx';
 import {
   Button,
+  RefreshButton,
   ChannelListSkeleton,
   EmptyState,
   ErrorBanner,
@@ -156,9 +157,12 @@ function ChannelNotifications({
           backLabel="Back to channels"
           onBack={onBack}
           action={
-            <Button variant="ghost" disabled={paged.items.length === 0} onClick={clearAll}>
-              Clear
-            </Button>
+            <div className="flex items-center gap-2">
+              <RefreshButton onClick={paged.refresh} busy={paged.loading} />
+              <Button variant="ghost" disabled={paged.items.length === 0} onClick={clearAll}>
+                Clear
+              </Button>
+            </div>
           }
         />
       }
@@ -253,15 +257,18 @@ export function NotificationsView() {
           <h1 className="text-[22px] leading-none font-bold tracking-tight text-ink">
             Notifications
           </h1>
-          <Button
-            variant="ghost"
-            iconOnly
-            aria-label="Group by channel"
-            aria-pressed={byChannel}
-            onClick={toggleGrouping}
-          >
-            <SquareStackIcon size={22} filled={byChannel} />
-          </Button>
+          <div className="flex items-center gap-2">
+            <RefreshButton onClick={refresh} busy={refreshing} />
+            <Button
+              variant="ghost"
+              iconOnly
+              aria-label="Group by channel"
+              aria-pressed={byChannel}
+              onClick={toggleGrouping}
+            >
+              <SquareStackIcon size={22} filled={byChannel} />
+            </Button>
+          </div>
         </div>
       }
     >
