@@ -3,6 +3,8 @@ name: deploy
 on:
   push:
     branches: [main] # must be the branch the deploy role trusts
+    paths-ignore:
+      - README.md
   workflow_dispatch:
 
 permissions:
