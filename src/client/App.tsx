@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { setUnauthorizedHandler } from './api.ts';
 import { ChannelsView } from './components/ChannelsView.tsx';
 import { FloatingNav } from './components/FloatingNav.tsx';
@@ -13,6 +13,26 @@ import { stateLoader, useResource, useRoute } from './hooks.ts';
 import { needsHomeScreenInstall } from './lib/platform.ts';
 import { resyncPush } from './lib/push.ts';
 
+// Exists only while the Notifications tab is open. The list mounts the first time it is shown,
+// then stays mounted under an open notification so going back keeps its scroll and grouping.
+// A notification opened from the lock screen loads alone; the list loads on the way back.
+function NotificationsTab({ notificationId }: { notificationId: number | null }) {
+  const showingList = notificationId === null;
+  const [listMounted, setListMounted] = useState(showingList);
+  if (showingList && !listMounted) setListMounted(true);
+
+  return (
+    <>
+      {listMounted && (
+        <div className={showingList ? undefined : 'invisible'}>
+          <NotificationsView />
+        </div>
+      )}
+      {notificationId !== null && <NotificationPage key={notificationId} id={notificationId} />}
+    </>
+  );
+}
+
 function Main({ onSignedOut }: { onSignedOut: () => void }) {
   const { route, notificationId } = useRoute();
 
@@ -22,12 +42,7 @@ function Main({ onSignedOut }: { onSignedOut: () => void }) {
 
   return (
     <>
-      {route === 'notifications' &&
-        (notificationId === null ? (
-          <NotificationsView />
-        ) : (
-          <NotificationPage key={notificationId} id={notificationId} />
-        ))}
+      {route === 'notifications' && <NotificationsTab notificationId={notificationId} />}
       {route === 'channels' && <ChannelsView />}
       {route === 'settings' && <SettingsView onSignedOut={onSignedOut} />}
       <FloatingNav route={route} />

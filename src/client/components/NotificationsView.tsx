@@ -5,6 +5,7 @@ import type { PagedNotifications } from '../hooks.ts';
 import {
   channelsLoader,
   deleteNotification,
+  navigateToNotification,
   navigateToRoute,
   useAction,
   usePagedNotifications,
@@ -60,7 +61,6 @@ function NotificationItems({
   showChannel: boolean;
 }) {
   const action = useAction();
-  const [expandedId, setExpandedId] = useState<number | null>(null);
   const [swipedId, setSwipedId] = useState<number | null>(null);
 
   if (paged.error !== null && paged.items.length === 0) {
@@ -82,46 +82,37 @@ function NotificationItems({
     <div className="grid gap-4">
       <ErrorBanner message={paged.error ?? action.error} />
       <ul className="-mx-4 divide-y divide-hairline border-y border-hairline">
-        {paged.items.map((item) => {
-          const expanded = expandedId === item.id;
-          return (
-            <SwipeableRow
-              key={item.id}
-              open={swipedId === item.id}
-              disabled={action.pending}
-              onOpenChange={(isOpen) => setSwipedId(isOpen ? item.id : null)}
-              onDelete={() => {
-                void action.run(async () => {
-                  await deleteNotification(item.id);
-                  setSwipedId(null);
-                  setExpandedId((current) => (current === item.id ? null : current));
-                });
-              }}
+        {paged.items.map((item) => (
+          <SwipeableRow
+            key={item.id}
+            open={swipedId === item.id}
+            disabled={action.pending}
+            onOpenChange={(isOpen) => setSwipedId(isOpen ? item.id : null)}
+            onDelete={() => {
+              void action.run(async () => {
+                await deleteNotification(item.id);
+                setSwipedId(null);
+              });
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => navigateToNotification(item.id)}
+              className="grid w-full gap-1 px-4 py-3.5 text-left active:bg-tint"
             >
-              <button
-                type="button"
-                aria-expanded={expanded}
-                onClick={() => setExpandedId(expanded ? null : item.id)}
-                className="grid w-full gap-1 px-4 py-3.5 text-left active:bg-tint"
-              >
-                <div className="grid gap-0.5">
-                  <span className="text-[15px] font-semibold text-ink">{item.title}</span>
-                  <p
-                    className={`text-[14px] text-ink-secondary ${
-                      expanded ? 'whitespace-pre-wrap break-words' : 'line-clamp-2 break-words'
-                    }`}
-                  >
-                    {item.message}
-                  </p>
-                </div>
-                <time className="text-[12px] text-ink-tertiary">
-                  {showChannel ? `${item.channelName} · ` : ''}
-                  {formatTime(item.createdAt)}
-                </time>
-              </button>
-            </SwipeableRow>
-          );
-        })}
+              <div className="grid gap-0.5">
+                <span className="text-[15px] font-semibold text-ink">{item.title}</span>
+                <p className="line-clamp-2 text-[14px] break-words text-ink-secondary">
+                  {item.message}
+                </p>
+              </div>
+              <time className="text-[12px] text-ink-tertiary">
+                {showChannel ? `${item.channelName} · ` : ''}
+                {formatTime(item.createdAt)}
+              </time>
+            </button>
+          </SwipeableRow>
+        ))}
         {paged.loading && <NotificationSkeletonRows count={2} />}
       </ul>
       {paged.hasMore && (
