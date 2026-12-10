@@ -248,3 +248,18 @@ export function navigateToRoute(route: Route): void {
 export function navigateToNotification(id: number): void {
   window.location.hash = notificationPath(id);
 }
+
+// Marks a notification's history entry as sitting directly on top of the list.
+const overListSchema = z.object({ overList: z.literal(true) });
+
+export function openNotificationFromList(id: number): void {
+  navigateToNotification(id);
+  window.history.replaceState({ overList: true }, '');
+}
+
+// Steps back to the list when the notification was opened over it, so no duplicate list entry is
+// left behind. Otherwise, as after a lock-screen tap, it replaces the entry with the list.
+export function closeNotification(): void {
+  if (overListSchema.safeParse(window.history.state).success) window.history.back();
+  else navigateToRoute('notifications');
+}

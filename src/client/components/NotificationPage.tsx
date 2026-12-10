@@ -2,9 +2,9 @@ import { useMemo } from 'react';
 import { TrashIcon } from '@phosphor-icons/react';
 import { api } from '../api.ts';
 import {
+  closeNotification,
   createResourceLoader,
   deleteNotification,
-  navigateToRoute,
   useResource,
   type Resource,
 } from '../hooks.ts';
@@ -97,7 +97,6 @@ export function NotificationPage({ id }: { id: number }) {
   // A notification deleted elsewhere stays in the resource after the failed reload.
   const notification = resource.errorStatus === NOT_FOUND ? null : resource.data;
   const confirm = useConfirm();
-  const back = () => navigateToRoute('notifications');
 
   const remove = () =>
     confirm.ask({
@@ -106,7 +105,7 @@ export function NotificationPage({ id }: { id: number }) {
       confirmLabel: 'Delete',
       onConfirm: async () => {
         await deleteNotification(id);
-        back();
+        closeNotification();
       },
     });
 
@@ -119,7 +118,7 @@ export function NotificationPage({ id }: { id: number }) {
         <SubpageHeader
           title={notification?.channelName ?? 'Notification'}
           backLabel="Back to notifications"
-          onBack={back}
+          onBack={closeNotification}
           action={
             <Button
               variant="ghost"
@@ -135,7 +134,11 @@ export function NotificationPage({ id }: { id: number }) {
       }
     >
       {confirm.dialog}
-      <NotificationContent resource={resource} notification={notification} onBack={back} />
+      <NotificationContent
+        resource={resource}
+        notification={notification}
+        onBack={closeNotification}
+      />
     </Screen>
   );
 }

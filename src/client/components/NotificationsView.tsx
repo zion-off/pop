@@ -5,8 +5,8 @@ import type { PagedNotifications } from '../hooks.ts';
 import {
   channelsLoader,
   deleteNotification,
-  navigateToNotification,
   navigateToRoute,
+  openNotificationFromList,
   useAction,
   usePagedNotifications,
   useRefreshTriggers,
@@ -97,7 +97,7 @@ function NotificationItems({
           >
             <button
               type="button"
-              onClick={() => navigateToNotification(item.id)}
+              onClick={() => openNotificationFromList(item.id)}
               className="grid w-full gap-1 px-4 py-3.5 text-left active:bg-tint"
             >
               <div className="grid gap-0.5">
