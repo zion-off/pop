@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { messageQuerySchema } from '../../../shared/schemas.ts';
 import { HttpError } from '../../errors.ts';
+import { isWebSocketUpgrade } from '../../hub/protocol.ts';
 import type { SendEnv } from '../env.ts';
 import { limitPerKey, requireApiKey } from '../middleware.ts';
 import { validate } from '../validate.ts';
@@ -21,7 +22,7 @@ messageRoutes.get(
   requireApiKey,
   limitPerKey((env) => env.RL_READ),
   (c) => {
-    if (c.req.header('Upgrade') !== 'websocket') {
+    if (!isWebSocketUpgrade(c.req.raw.headers)) {
       throw new HttpError(426, 'Expected a WebSocket upgrade');
     }
     return c.var.container.listeners.connect(c.var.apiKey, c.req.raw);

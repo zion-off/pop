@@ -20,6 +20,7 @@ const authenticatedKeySchema = z.object({
 });
 export type AuthenticatedKey = z.infer<typeof authenticatedKeySchema>;
 
+const revokedKeySchema = z.object({ channelId: z.string() });
 const countSchema = z.object({ total: z.number().int() });
 
 export class ApiKeyRepository {
@@ -61,13 +62,17 @@ export class ApiKeyRepository {
     return row?.total ?? 0;
   }
 
-  async revoke(id: string, now: number): Promise<boolean> {
-    const changes = await execute(
+  async revoke(id: string, now: number): Promise<string | null> {
+    const row = await queryFirst(
       this.db
-        .prepare('UPDATE api_keys SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL')
+        .prepare(
+          `UPDATE api_keys SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL
+           RETURNING channel_id AS channelId`,
+        )
         .bind(now, id),
+      revokedKeySchema,
     );
-    return changes === 1;
+    return row?.channelId ?? null;
   }
 
   findActiveByHash(keyHash: string): Promise<AuthenticatedKey | null> {

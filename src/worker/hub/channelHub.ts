@@ -1,10 +1,13 @@
 import { DurableObject } from 'cloudflare:workers';
+import { LIMITS } from '../../shared/limits.ts';
 import type { StoredNotification } from '../../shared/schemas.ts';
 import type { Bindings } from '../env.ts';
+import { isWebSocketUpgrade, KEY_ID_HEADER } from './protocol.ts';
 
 const PING = 'ping';
 const PONG = 'pong';
 const NORMAL_CLOSURE = 1000;
+const POLICY_VIOLATION = 1008;
 const INTERNAL_ERROR = 1011;
 
 // One instance per channel. It only holds the open listener sockets: messages
@@ -17,11 +20,17 @@ export class ChannelHub extends DurableObject<Bindings> {
   }
 
   override async fetch(request: Request): Promise<Response> {
-    if (request.headers.get('Upgrade') !== 'websocket') {
+    if (!isWebSocketUpgrade(request.headers)) {
       return new Response('Expected a WebSocket upgrade', { status: 426 });
     }
+    const keyId = request.headers.get(KEY_ID_HEADER);
+    if (keyId === null) return new Response('Missing key id', { status: 400 });
+    if (this.ctx.getWebSockets(keyId).length >= LIMITS.maxListenersPerKey) {
+      console.warn('hub listener limit reached', { keyId, limit: LIMITS.maxListenersPerKey });
+      return new Response('Too many listeners for this key', { status: 429 });
+    }
     const { 0: client, 1: server } = new WebSocketPair();
-    this.ctx.acceptWebSocket(server);
+    this.ctx.acceptWebSocket(server, [keyId]);
     console.log('hub listener connected', { listeners: this.ctx.getWebSockets().length });
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -40,6 +49,12 @@ export class ChannelHub extends DurableObject<Bindings> {
     }
     console.log('hub broadcast', { id: message.id, delivered });
     return delivered;
+  }
+
+  disconnect(keyId: string | null): number {
+    const sockets = keyId === null ? this.ctx.getWebSockets() : this.ctx.getWebSockets(keyId);
+    for (const socket of sockets) socket.close(POLICY_VIOLATION, 'access revoked');
+    return sockets.length;
   }
 
   override webSocketMessage(): void {}

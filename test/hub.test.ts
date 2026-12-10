@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { StoredNotification } from '../src/shared/schemas.ts';
+import { KEY_ID_HEADER } from '../src/worker/hub/protocol.ts';
 import { ChannelHubClient } from '../src/worker/services/hub.ts';
 
 const message: StoredNotification = {
@@ -66,7 +67,39 @@ describe('ChannelHubClient', () => {
     });
     const channel = { keyId: 'k1', channelId: 'c9', channelName: 'deploys' };
     assert.equal(await new ChannelHubClient(hubs).connect(channel, request), response);
-    assert.deepEqual(forwarded, [request]);
+    assert.equal(forwarded.length, 1);
+    assert.equal(forwarded[0]?.url, request.url);
+    assert.equal(forwarded[0]?.headers.get(KEY_ID_HEADER), 'k1');
     assert.deepEqual(names, ['c9']);
+  });
+
+  it('asks the channel hub to disconnect a key or the whole channel', async () => {
+    const closed: (string | null)[] = [];
+    const { hubs, names } = namespace({
+      disconnect: async (keyId: string | null) => {
+        closed.push(keyId);
+        return 1;
+      },
+    });
+    const client = new ChannelHubClient(hubs);
+    await client.disconnect('c1', 'k1');
+    await client.disconnect('c1', null);
+    assert.deepEqual(closed, ['k1', null]);
+    assert.deepEqual(names, ['c1', 'c1']);
+  });
+
+  it('does not throw when the hub cannot disconnect', async () => {
+    const { hubs } = namespace({
+      disconnect: async () => {
+        throw new Error('hub down');
+      },
+    });
+    const originalError = console.error;
+    console.error = () => {};
+    try {
+      await new ChannelHubClient(hubs).disconnect('c1', 'k1');
+    } finally {
+      console.error = originalError;
+    }
   });
 });

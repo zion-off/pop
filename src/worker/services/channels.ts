@@ -4,16 +4,24 @@ import { HttpError } from '../errors.ts';
 import type { ChannelRepository, RetentionContext } from '../repositories/channels.ts';
 import type { SettingsRepository } from '../repositories/settings.ts';
 import type { ApiKeyService, IssuedKey } from './apiKeys.ts';
+import type { ListenerDisconnector } from './hub.ts';
 
 export class ChannelService {
   private readonly channels: ChannelRepository;
   private readonly keys: ApiKeyService;
   private readonly settings: SettingsRepository;
+  private readonly listeners: ListenerDisconnector;
 
-  constructor(channels: ChannelRepository, keys: ApiKeyService, settings: SettingsRepository) {
+  constructor(
+    channels: ChannelRepository,
+    keys: ApiKeyService,
+    settings: SettingsRepository,
+    listeners: ListenerDisconnector,
+  ) {
     this.channels = channels;
     this.keys = keys;
     this.settings = settings;
+    this.listeners = listeners;
   }
 
   async list(): Promise<Channel[]> {
@@ -54,6 +62,7 @@ export class ChannelService {
 
   async remove(id: string): Promise<void> {
     if (!(await this.channels.delete(id))) throw new HttpError(404, 'Channel not found');
+    await this.listeners.disconnect(id, null);
   }
 
   async createKey(channelId: string): Promise<IssuedKey> {

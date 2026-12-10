@@ -3,6 +3,7 @@ import type { ApiKey } from '../../shared/schemas.ts';
 import { randomToken, sha256Hex } from '../crypto.ts';
 import { HttpError } from '../errors.ts';
 import type { ApiKeyRepository, AuthenticatedKey } from '../repositories/apiKeys.ts';
+import type { ListenerDisconnector } from './hub.ts';
 
 const KEY_PREFIX = 'pop_';
 const KEY_BYTES = 32;
@@ -13,9 +14,11 @@ export type IssuedKey = { id: string; key: string };
 
 export class ApiKeyService {
   private readonly keys: ApiKeyRepository;
+  private readonly listeners: ListenerDisconnector;
 
-  constructor(keys: ApiKeyRepository) {
+  constructor(keys: ApiKeyRepository, listeners: ListenerDisconnector) {
     this.keys = keys;
+    this.listeners = listeners;
   }
 
   async issue(channelId: string): Promise<IssuedKey> {
@@ -35,7 +38,9 @@ export class ApiKeyService {
   }
 
   async revoke(id: string): Promise<void> {
-    if (!(await this.keys.revoke(id, Date.now()))) throw new HttpError(404, 'Active key not found');
+    const channelId = await this.keys.revoke(id, Date.now());
+    if (channelId === null) throw new HttpError(404, 'Active key not found');
+    await this.listeners.disconnect(channelId, id);
   }
 
   async authenticate(authorization: string | undefined): Promise<AuthenticatedKey | null> {

@@ -5,6 +5,7 @@ export const LIMITS = {
   maxRetentionDays: 3650,
   maxChannels: 50,
   maxActiveKeysPerChannel: 10,
+  maxListenersPerKey: 10,
   pageSize: 30,
   maxMessagePage: 100,
   pushTitle: 100,

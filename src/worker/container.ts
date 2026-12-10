@@ -57,7 +57,7 @@ export function createContainer(env: Bindings): Container {
 
   const sessions = new SessionService(sessionRepository);
   const webauthn = new WebAuthnService(config, credentials, challenges);
-  const apiKeys = new ApiKeyService(apiKeyRepository);
+  const apiKeys = new ApiKeyService(apiKeyRepository, hub);
 
   return {
     config,
@@ -68,7 +68,7 @@ export function createContainer(env: Bindings): Container {
     settings,
     subscriptions,
     auth: new AuthService(webauthn, new SetupGate(config.SETUP_TOKEN), sessions, credentials),
-    channels: new ChannelService(channelRepository, apiKeys, settings),
+    channels: new ChannelService(channelRepository, apiKeys, settings, hub),
     notifications: new NotificationService(notificationRepository, settings, pushSender, hub),
     retention: new RetentionService(
       notificationRepository,
