@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Plugin } from 'vite';
-import type { Channel, StoredNotification } from '../src/shared/schemas.ts';
+import { sendBodySchema, type Channel, type StoredNotification } from '../src/shared/schemas.ts';
 
 // In-memory fake of the worker API for previewing UI without wrangler, D1 or passkeys.
 // Switch scenarios at runtime: http://localhost:5173/__mock?scenario=empty
@@ -123,7 +123,7 @@ async function handle(method: string, url: URL, req: IncomingMessage, res: Serve
     store.channels.unshift(channel);
     return json(res, 200, { channel, key: { id: `key_${nextId++}`, key: 'pop_mock_secret_key' } });
   }
-  const channelMatch = /^\/channels\/([^/]+)(\/keys|\/notifications)?$/.exec(path);
+  const channelMatch = /^\/channels\/([^/]+)(\/keys|\/notifications|\/messages)?$/.exec(path);
   if (channelMatch) {
     const [, id, sub] = channelMatch;
     const channel = store.channels.find((candidate) => candidate.id === id);
@@ -132,6 +132,26 @@ async function handle(method: string, url: URL, req: IncomingMessage, res: Serve
       const key = { id: `key_${nextId++}`, key: 'pop_mock_secret_key' };
       channel.keys.push({ id: key.id, hint: '…mock', createdAt: Date.now(), revokedAt: null });
       return json(res, 200, { key });
+    }
+    if (sub === '/messages') {
+      if (method !== 'POST') return json(res, 405, { error: 'Method not allowed' });
+      const parsed = sendBodySchema.safeParse(await readBody(req));
+      if (!parsed.success) {
+        return json(res, 400, {
+          error: parsed.error.issues.map((issue) => issue.message).join(', '),
+        });
+      }
+      const id = nextId++;
+      store.notifications.unshift({
+        id,
+        channelId: channel.id,
+        channelName: channel.name,
+        title: parsed.data.title ?? channel.name,
+        message: parsed.data.message,
+        createdAt: Date.now(),
+      });
+      channel.notificationCount += 1;
+      return json(res, 201, { id, delivered: 0 });
     }
     if (sub === '/notifications') {
       store.notifications = store.notifications.filter((item) => item.channelId !== id);
