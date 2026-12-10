@@ -212,7 +212,7 @@ function ChannelDetail({
         />
       }
     >
-      <ChannelSend key={channel.id} channel={channel} onSent={onChanged} />
+      <ChannelSend key={channel.id} channelId={channel.id} onSent={onChanged} />
 
       <KeyList channel={channel} onChanged={onChanged} onKeyIssued={onKeyIssued} />
 

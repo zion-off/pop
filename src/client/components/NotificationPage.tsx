@@ -3,11 +3,19 @@ import { TrashIcon } from '@phosphor-icons/react';
 import { api } from '../api.ts';
 import { createResourceLoader, navigateToRoute, useResource, type Resource } from '../hooks.ts';
 import { formatTime } from '../lib/format.ts';
+import { LIMITS } from '../../shared/limits.ts';
 import type { StoredNotification } from '../../shared/schemas.ts';
+import { ChannelSend } from './ChannelSend.tsx';
 import { Screen } from './Screen.tsx';
 import { Button, EmptyState, LoadFailure, SkeletonBar, SubpageHeader, useConfirm } from './ui.tsx';
 
 const NOT_FOUND = 404;
+const REPLY_PREFIX = 'Reply to: ';
+
+// Cut by character so an emoji is never split, and kept within the title limit.
+function replyTitle(title: string): string {
+  return Array.from(`${REPLY_PREFIX}${title}`).slice(0, LIMITS.title).join('');
+}
 
 function NotificationSkeleton() {
   return (
@@ -56,17 +64,27 @@ type ContentProps = {
   onBack: () => void;
 };
 
-// A refresh keeps the loaded notification on screen.
+// A refresh keeps the loaded notification on screen, so a half-written reply survives it.
 function NotificationContent({ resource, notification, onBack }: ContentProps) {
   if (resource.errorStatus === NOT_FOUND) return <NotFound onBack={onBack} />;
-  if (notification !== null) return <NotificationBody notification={notification} />;
+  if (notification !== null) {
+    return (
+      <>
+        <NotificationBody notification={notification} />
+        <ChannelSend
+          channelId={notification.channelId}
+          initialTitle={replyTitle(notification.title)}
+        />
+      </>
+    );
+  }
   if (resource.error !== null) {
     return <LoadFailure error={resource.error} onRetry={resource.reload} />;
   }
   return <NotificationSkeleton />;
 }
 
-// One notification on its own page.
+// One notification, with a form to reply in its channel.
 export function NotificationPage({ id }: { id: number }) {
   const loader = useMemo(() => createResourceLoader(() => api.notification(id)), [id]);
   const resource = useResource(loader);

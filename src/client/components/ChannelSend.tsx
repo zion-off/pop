@@ -3,13 +3,17 @@ import { toast } from '@/components/liquid-glass/glass-toast';
 import { api } from '../api.ts';
 import { useAction } from '../hooks.ts';
 import { LIMITS } from '../../shared/limits.ts';
-import type { Channel } from '../../shared/schemas.ts';
 import { Button, ErrorBanner, FieldInput, FieldTextarea, GroupSection } from './ui.tsx';
 
-type Props = { channel: Channel; onSent: () => void };
+type Props = {
+  channelId: string;
+  // The title the form starts with and returns to after each send.
+  initialTitle?: string;
+  onSent?: () => void;
+};
 
-export function ChannelSend({ channel, onSent }: Props) {
-  const [title, setTitle] = useState('');
+export function ChannelSend({ channelId, initialTitle = '', onSent }: Props) {
+  const [title, setTitle] = useState(initialTitle);
   const [message, setMessage] = useState('');
   const action = useAction();
   const body = message.trim();
@@ -18,14 +22,14 @@ export function ChannelSend({ channel, onSent }: Props) {
     if (body === '' || action.pending) return;
     const heading = title.trim();
     void action.run(async () => {
-      await api.sendMessage(channel.id, {
+      await api.sendMessage(channelId, {
         title: heading === '' ? undefined : heading,
         message: body,
       });
-      setTitle('');
+      setTitle(initialTitle);
       setMessage('');
       toast.success('Message sent');
-      onSent();
+      onSent?.();
     });
   };
 
