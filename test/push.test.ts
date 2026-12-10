@@ -55,6 +55,10 @@ describe('toPushPayload', () => {
     assert.deepEqual(toPushPayload(PAYLOAD), PAYLOAD);
   });
 
+  it('keeps the notification id so a tap can open it', () => {
+    assert.equal(toPushPayload({ ...PAYLOAD, notificationId: 9 }).notificationId, 9);
+  });
+
   it('cuts long text and marks the cut', () => {
     const payload = toPushPayload({
       ...PAYLOAD,

@@ -4,6 +4,8 @@ export const pushPayloadSchema = z.object({
   title: z.string(),
   message: z.string(),
   channel: z.string(),
+  // Absent for pushes with no stored notification behind them, like the test push.
+  notificationId: z.number().int().positive().optional(),
 });
 export type PushPayload = z.infer<typeof pushPayloadSchema>;
 

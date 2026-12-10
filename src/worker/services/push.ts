@@ -19,9 +19,9 @@ export interface SubscriptionStore {
 // push only. The stored notification keeps the full text.
 export function toPushPayload(payload: PushPayload): PushPayload {
   return {
+    ...payload,
     title: truncate(payload.title, LIMITS.pushTitle),
     message: truncate(payload.message, LIMITS.pushMessage),
-    channel: payload.channel,
   };
 }
 

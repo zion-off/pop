@@ -69,7 +69,9 @@ describe('NotificationService.send', () => {
     const result = await service.send(channel(true), { title: undefined, message: 'done' });
     assert.deepEqual(result, { id: 42, delivered: 3 });
     assert.equal(stored.length, 1);
-    assert.deepEqual(pushed, [{ title: 'deploys', message: 'done', channel: 'deploys' }]);
+    assert.deepEqual(pushed, [
+      { title: 'deploys', message: 'done', channel: 'deploys', notificationId: 42 },
+    ]);
     assert.equal(broadcast.length, 1);
   });
 
