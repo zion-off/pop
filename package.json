@@ -9,6 +9,19 @@
   "engines": {
     "node": ">=24"
   },
+  "cloudflare": {
+    "bindings": {
+      "SETUP_TOKEN": {
+        "description": "Required to register the first passkey. Any random string works. Keep a copy, because the first sign-in asks for it."
+      },
+      "VAPID_PUBLIC_KEY": {
+        "description": "Web Push public key. Generate the key pair with the command in the [README](https://github.com/zion-off/pop#running-your-own)."
+      },
+      "VAPID_PRIVATE_KEY": {
+        "description": "Web Push private key, from the same command as the public key."
+      }
+    }
+  },
   "scripts": {
     "dev": "vite",
     "dev:mock": "vite --config vite.mock.config.ts",

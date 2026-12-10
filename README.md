@@ -155,14 +155,26 @@ The CLI is built on three endpoints, and anything that can make an HTTP request 
 
 ## Running your own
 
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/zion-off/pop)
+
+The button copies this repository to your GitHub account and deploys it to your Cloudflare account. Generate the keys first, since the setup page asks for them:
+
+```sh
+node -e "crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign']).then(async p=>{const j=await crypto.subtle.exportKey('jwk',p.privateKey);console.log('SETUP_TOKEN='+Buffer.from(crypto.getRandomValues(new Uint8Array(24))).toString('base64url'));console.log('VAPID_PUBLIC_KEY='+Buffer.from(await crypto.subtle.exportKey('raw',p.publicKey)).toString('base64url'));console.log('VAPID_PRIVATE_KEY='+j.d)})"
+```
+
+On the setup page, paste the three values. The Worker takes its address from the request, so there is nothing else to fill in. Passkeys are bound to that address, so deploy first and register the passkey on the address you will keep using.
+
 The server reads these variables:
 
-| Name                                    | Purpose                                                             |
-| --------------------------------------- | ------------------------------------------------------------------- |
-| `RP_ID`, `RP_NAME`, `ORIGIN`            | The hostname, a display name and the full origin, used for passkeys |
-| `VAPID_SUBJECT`                         | A `mailto:` or `https:` contact for the push service                |
-| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | The Web Push key pair                                               |
-| `SETUP_TOKEN`                           | Required to register the first passkey                              |
+| Name                                    | Purpose                                                                                                                      |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | The Web Push key pair                                                                                                        |
+| `SETUP_TOKEN`                           | Required to register the first passkey                                                                                       |
+| `RP_NAME`                               | A display name for passkeys (`pop` by default)                                                                               |
+| `ORIGIN`, `RP_ID`, `VAPID_SUBJECT`      | Optional. The full origin, the hostname and a contact for the push service. Each defaults to a value built from the request. |
+
+When `ORIGIN` is unset, the address of the first request defines where passkeys work, so a passkey registered on `workers.dev` does not sign in on a custom domain added later. Set `ORIGIN` to fix the address. Sign-in and writes from any other address are then refused.
 
 Replacing the VAPID keys later invalidates every push subscription, and each device has to turn notifications off and on again.
 

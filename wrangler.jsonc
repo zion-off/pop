@@ -7,7 +7,7 @@
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*"],
   },
-  "d1_databases": [{ "binding": "DB", "database_name": "pop", "database_id": "local" }],
+  "d1_databases": [{ "binding": "DB", "database_name": "pop" }],
   "durable_objects": { "bindings": [{ "name": "HUB", "class_name": "ChannelHub" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ChannelHub"] }],
   "ratelimits": [
@@ -16,11 +16,6 @@
     { "name": "RL_READ", "namespace_id": "6703", "simple": { "limit": 120, "period": 60 } },
   ],
   "triggers": { "crons": ["0 * * * *"] },
-  "vars": {
-    "RP_ID": "localhost",
-    "RP_NAME": "pop",
-    "ORIGIN": "http://localhost:5173",
-    "VAPID_SUBJECT": "mailto:dev@localhost.invalid",
-  },
+  "vars": { "RP_NAME": "pop" },
   "observability": { "enabled": true },
 }
