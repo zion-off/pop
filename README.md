@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="public/banner.png">
+    <img alt="pop" src="public/banner-light.png" width="100%">
+  </picture>
+</p>
+
 # pop
 
 pop sends messages from your scripts and tools to you. A coding agent finishes a long task, or stops because it needs an answer, and your phone gets a notification. A deploy fails and the error shows up in a terminal on another machine. A nightly job reports what it did. Each one is a single command:
