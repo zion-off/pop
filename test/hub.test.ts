@@ -65,7 +65,7 @@ describe('ChannelHubClient', () => {
         return response;
       },
     });
-    const channel = { keyId: 'k1', channelId: 'c9', channelName: 'deploys' };
+    const channel = { keyId: 'k1', channelId: 'c9', channelName: 'deploys', pushEnabled: true };
     assert.equal(await new ChannelHubClient(hubs).connect(channel, request), response);
     assert.equal(forwarded.length, 1);
     assert.equal(forwarded[0]?.url, request.url);

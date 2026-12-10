@@ -17,6 +17,10 @@ const authenticatedKeySchema = z.object({
   keyId: z.string(),
   channelId: z.string(),
   channelName: z.string(),
+  pushEnabled: z
+    .number()
+    .int()
+    .transform((flag) => flag === 1),
 });
 export type AuthenticatedKey = z.infer<typeof authenticatedKeySchema>;
 
@@ -79,7 +83,8 @@ export class ApiKeyRepository {
     return queryFirst(
       this.db
         .prepare(
-          `SELECT k.id AS keyId, k.channel_id AS channelId, c.name AS channelName
+          `SELECT k.id AS keyId, k.channel_id AS channelId, c.name AS channelName,
+             c.push_enabled AS pushEnabled
            FROM api_keys k JOIN channels c ON c.id = k.channel_id
            WHERE k.key_hash = ? AND k.revoked_at IS NULL`,
         )

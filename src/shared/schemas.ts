@@ -18,6 +18,7 @@ export const channelRowSchema = z.object({
   id: z.string(),
   name: z.string(),
   retentionDays: retentionDaysSchema.nullable(),
+  pushEnabled: z.boolean(),
   createdAt: timestampSchema,
   notificationCount: z.number().int().nonnegative(),
 });
@@ -111,10 +112,14 @@ export const updateChannelBodySchema = z
   .object({
     name: channelNameSchema.optional(),
     retentionDays: retentionDaysSchema.nullable().optional(),
+    pushEnabled: z.boolean().optional(),
   })
-  .refine((body) => body.name !== undefined || body.retentionDays !== undefined, {
-    message: 'Nothing to update',
-  });
+  .refine(
+    (body) =>
+      body.name !== undefined || body.retentionDays !== undefined || body.pushEnabled !== undefined,
+    { message: 'Nothing to update' },
+  );
+export type UpdateChannelBody = z.infer<typeof updateChannelBodySchema>;
 
 export const updateSettingsBodySchema = z.object({ defaultRetentionDays: retentionDaysSchema });
 

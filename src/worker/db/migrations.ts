@@ -6,7 +6,8 @@ type Migration = {
   statements: readonly string[];
 };
 
-// Statements are idempotent, because two isolates can start at the same time.
+// Two isolates can start at the same time, so statements are idempotent where
+// SQLite allows it. ADD COLUMN is not, and applyPending covers that case.
 const MIGRATIONS: readonly Migration[] = [
   {
     id: 1,
@@ -64,21 +65,34 @@ const MIGRATIONS: readonly Migration[] = [
       )`,
     ],
   },
+  {
+    id: 2,
+    statements: ['ALTER TABLE channels ADD COLUMN push_enabled INTEGER NOT NULL DEFAULT 1'],
+  },
 ];
 
 const appliedSchema = z.object({ id: z.number().int() });
 
+async function appliedIds(db: D1Database): Promise<Set<number>> {
+  const rows = await queryAll(db.prepare('SELECT id FROM migrations'), appliedSchema);
+  return new Set(rows.map((row) => row.id));
+}
+
 async function applyPending(db: D1Database): Promise<void> {
   await db.prepare('CREATE TABLE IF NOT EXISTS migrations (id INTEGER PRIMARY KEY)').run();
-  const applied = new Set(
-    (await queryAll(db.prepare('SELECT id FROM migrations'), appliedSchema)).map((row) => row.id),
-  );
+  const applied = await appliedIds(db);
   for (const migration of MIGRATIONS) {
     if (applied.has(migration.id)) continue;
-    await db.batch([
-      ...migration.statements.map((sql) => db.prepare(sql)),
-      db.prepare('INSERT OR IGNORE INTO migrations (id) VALUES (?)').bind(migration.id),
-    ]);
+    try {
+      await db.batch([
+        ...migration.statements.map((sql) => db.prepare(sql)),
+        db.prepare('INSERT OR IGNORE INTO migrations (id) VALUES (?)').bind(migration.id),
+      ]);
+      console.log('migration applied', { id: migration.id });
+    } catch (error) {
+      if (!(await appliedIds(db)).has(migration.id)) throw error;
+      console.log('migration applied by another isolate', { id: migration.id });
+    }
   }
 }
 

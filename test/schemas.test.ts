@@ -44,6 +44,12 @@ describe('message query', () => {
 });
 
 describe('request bodies', () => {
+  it('lets a channel update change only the push setting', () => {
+    assert.equal(updateChannelBodySchema.safeParse({ pushEnabled: false }).success, true);
+    assert.equal(updateChannelBodySchema.safeParse({ pushEnabled: 'no' }).success, false);
+    assert.equal(updateChannelBodySchema.safeParse({}).success, false);
+  });
+
   it('requires a message and makes the title optional', () => {
     assert.equal(sendBodySchema.safeParse({ message: 'hi' }).success, true);
     assert.equal(sendBodySchema.safeParse({ title: 'hi' }).success, false);

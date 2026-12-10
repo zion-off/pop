@@ -1,5 +1,5 @@
 import { LIMITS } from '../../shared/limits.ts';
-import type { Channel } from '../../shared/schemas.ts';
+import type { Channel, UpdateChannelBody } from '../../shared/schemas.ts';
 import { HttpError } from '../errors.ts';
 import type { ChannelRepository, RetentionContext } from '../repositories/channels.ts';
 import type { SettingsRepository } from '../repositories/settings.ts';
@@ -47,16 +47,18 @@ export class ChannelService {
     return { channel: await this.get(id), key };
   }
 
-  async update(
-    id: string,
-    name: string | undefined,
-    retentionDays: number | null | undefined,
-  ): Promise<Channel> {
+  async update(id: string, changes: UpdateChannelBody): Promise<Channel> {
     const current = await this.get(id);
-    const nextRetention = retentionDays === undefined ? current.retentionDays : retentionDays;
-    if (!(await this.channels.update(id, name ?? current.name, nextRetention))) {
+    const settings = {
+      name: changes.name ?? current.name,
+      retentionDays:
+        changes.retentionDays === undefined ? current.retentionDays : changes.retentionDays,
+      pushEnabled: changes.pushEnabled ?? current.pushEnabled,
+    };
+    if (!(await this.channels.update(id, settings))) {
       throw new HttpError(409, 'A channel with that name already exists');
     }
+    console.log('channel updated', { channelId: id, ...settings });
     return this.get(id);
   }
 

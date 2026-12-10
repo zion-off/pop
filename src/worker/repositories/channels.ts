@@ -5,6 +5,19 @@ import { execute, queryAll, queryFirst } from '../db/query.ts';
 
 export type ChannelRow = z.infer<typeof channelRowSchema>;
 
+const storedChannelSchema = channelRowSchema.extend({
+  pushEnabled: z
+    .number()
+    .int()
+    .transform((flag) => flag === 1),
+});
+
+export type ChannelSettings = {
+  name: string;
+  retentionDays: number | null;
+  pushEnabled: boolean;
+};
+
 export type NewChannel = {
   id: string;
   name: string;
@@ -21,7 +34,8 @@ export type RetentionContext = {
 const countSchema = z.object({ total: z.number().int() });
 
 const SELECT_WITH_COUNT = `
-  SELECT c.id, c.name, c.retention_days AS retentionDays, c.created_at AS createdAt,
+  SELECT c.id, c.name, c.retention_days AS retentionDays, c.push_enabled AS pushEnabled,
+    c.created_at AS createdAt,
     (SELECT COUNT(*) FROM notifications n
        WHERE n.channel_id = c.id AND ${notExpired('?1', '?2')}) AS notificationCount
   FROM channels c`;
@@ -38,14 +52,14 @@ export class ChannelRepository {
       this.db
         .prepare(`${SELECT_WITH_COUNT} ORDER BY c.name COLLATE NOCASE`)
         .bind(now, defaultRetentionDays),
-      channelRowSchema,
+      storedChannelSchema,
     );
   }
 
   find(id: string, { now, defaultRetentionDays }: RetentionContext): Promise<ChannelRow | null> {
     return queryFirst(
       this.db.prepare(`${SELECT_WITH_COUNT} WHERE c.id = ?3`).bind(now, defaultRetentionDays, id),
-      channelRowSchema,
+      storedChannelSchema,
     );
   }
 
@@ -71,11 +85,14 @@ export class ChannelRepository {
   }
 
   // Returns false when the name is already taken by another channel.
-  async update(id: string, name: string, retentionDays: number | null): Promise<boolean> {
+  async update(id: string, settings: ChannelSettings): Promise<boolean> {
     const changes = await execute(
       this.db
-        .prepare('UPDATE OR IGNORE channels SET name = ?, retention_days = ? WHERE id = ?')
-        .bind(name, retentionDays, id),
+        .prepare(
+          `UPDATE OR IGNORE channels SET name = ?, retention_days = ?, push_enabled = ?
+           WHERE id = ?`,
+        )
+        .bind(settings.name, settings.retentionDays, settings.pushEnabled ? 1 : 0, id),
     );
     return changes === 1;
   }

@@ -19,9 +19,8 @@ channelRoutes.patch(
   validate('param', stringIdParamSchema),
   validate('json', updateChannelBodySchema),
   async (c) => {
-    const { name, retentionDays } = c.req.valid('json');
     return c.json({
-      channel: await c.var.container.channels.update(c.req.valid('param').id, name, retentionDays),
+      channel: await c.var.container.channels.update(c.req.valid('param').id, c.req.valid('json')),
     });
   },
 );
