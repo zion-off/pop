@@ -1,12 +1,10 @@
 #!/usr/bin/env node
 import { realpathSync, renameSync, writeFileSync, chmodSync } from 'node:fs';
 import { parseSendArgs, joinMessage } from './args.ts';
-import { deleteKey, getKey, KeystoreError, setKey } from './keystore.ts';
-
-const DEFAULT_URL = 'https://pop.zzzzion.com';
-const DEFAULT_CHANNEL = 'default';
-
-const channelName = (flag?: string) => flag || process.env.POP_CHANNEL || DEFAULT_CHANNEL;
+import { failureDetail } from './api.ts';
+import { channelName, DEFAULT_CHANNEL, DEFAULT_URL, resolveKey, serverUrl } from './config.ts';
+import { UsageError } from './errors.ts';
+import { deleteKey, KeystoreError, setKey } from './keystore.ts';
 
 const USAGE = `Usage: pop <command> [options]
 
@@ -29,8 +27,6 @@ Examples:
   pop login deploys < keyfile
   pop send -c deploys "released v2"
 `;
-
-class UsageError extends Error {}
 
 function fail(msg: string, code = 1): never {
   process.stderr.write(`pop: ${msg}\n`);
@@ -80,11 +76,7 @@ async function send(argv: string[]): Promise<void> {
   }
 
   const channel = channelName(args.channel);
-  const key = process.env.POP_KEY?.trim() || getKey(channel);
-  if (!key)
-    throw new UsageError(
-      `no API key for channel '${channel}'; run \`pop login ${channel}\` or set POP_KEY`,
-    );
+  const key = resolveKey(channel);
 
   const fromStdin =
     args.message.length === 0 || (args.message.length === 1 && args.message[0] === '-');
@@ -94,7 +86,7 @@ async function send(argv: string[]): Promise<void> {
   const message = (fromStdin ? await readStdin() : joinMessage(args.message)).trim();
   if (!message) throw new UsageError('message is empty');
 
-  const base = (process.env.POP_URL || DEFAULT_URL).replace(/\/+$/, '');
+  const base = serverUrl();
   const body: { message: string; title?: string } = { message };
   if (args.title) body.title = args.title;
 
@@ -116,13 +108,7 @@ async function send(argv: string[]): Promise<void> {
     }
     return;
   }
-  const detail =
-    res.status === 401
-      ? 'invalid or revoked API key'
-      : res.status === 429
-        ? 'rate limited'
-        : await res.text();
-  throw new Error(`send failed (${res.status}): ${detail.trim().slice(0, 300)}`);
+  throw new Error(`send failed (${res.status}): ${await failureDetail(res)}`);
 }
 
 async function login(argv: string[]): Promise<void> {
@@ -143,7 +129,7 @@ function logout(argv: string[]): void {
 async function update(): Promise<void> {
   const self = realpathSync(process.argv[1]);
   if (self.endsWith('.ts')) throw new Error('running from source; update with git instead');
-  const base = (process.env.POP_URL || DEFAULT_URL).replace(/\/+$/, '');
+  const base = serverUrl();
   const res = await fetch(`${base}/pop`).catch((e: Error) => {
     throw new Error(`cannot reach ${base}: ${e.message}`);
   });
