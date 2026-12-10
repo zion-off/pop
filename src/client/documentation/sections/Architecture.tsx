@@ -1,0 +1,84 @@
+import { Code, P, Section, Subsection, Table } from '../blocks.tsx';
+
+export function ArchitectureSection() {
+  return (
+    <Section id="architecture" title="Architecture">
+      <P>
+        pop is a single Cloudflare Worker, written in TypeScript with Hono. It serves the web app as
+        static assets, handles <Code>/api</Code> and hands out the CLI at <Code>/pop</Code>.
+        Messages, channels, keys and settings live in D1, Cloudflare's SQLite database. The tables
+        are created on the first request after a deploy, so there is no migration step.
+      </P>
+
+      <Subsection title="Sending a message">
+        <P>
+          A send is authenticated by its API key and rate limited per key. The message is inserted
+          into D1, then two things happen in parallel: a Web Push goes to every subscribed device
+          (unless the channel has push off), and the message is handed to the channel's Durable
+          Object. A failure in the Durable Object is logged and does not fail the send.
+        </P>
+        <P>
+          Pushes use the Web Push protocol with VAPID keys. The push service tells the server when a
+          subscription is gone, and the server deletes it. A message written in the web app is
+          pushed to every device except the sender's.
+        </P>
+      </Subsection>
+
+      <Subsection title="Streaming">
+        <P>
+          There is one Durable Object per channel. It holds the channel's open WebSockets and writes
+          each new message to them. It uses the WebSocket Hibernation API, so a channel with idle
+          listeners is evicted from memory while Cloudflare keeps the connections open, and it
+          answers <Code>ping</Code> with <Code>pong</Code> without waking up.
+        </P>
+      </Subsection>
+
+      <Subsection title="Retention and cleanup">
+        <P>
+          Retention is applied when reading, so an expired message disappears at once. An hourly
+          cron trigger deletes the rows, along with expired sessions and passkey challenges.
+        </P>
+      </Subsection>
+
+      <Subsection title="Security">
+        <P>
+          API keys are stored as SHA-256 hashes, so the full key exists only when it is issued.
+          Sign-in uses WebAuthn passkeys, and a session is an <Code>HttpOnly</Code>,{' '}
+          <Code>SameSite=Strict</Code> cookie that lasts 30 days, stored as a hash. Writes from the
+          web app must come from the instance's own origin. The endpoints that take an API key do
+          not use cookies.
+        </P>
+      </Subsection>
+
+      <Subsection title="Code layout">
+        <Table
+          head={['Path', 'Contents']}
+          rows={[
+            [
+              <Code key="routes">src/worker/http</Code>,
+              'Hono routes and middleware: authentication, rate limits, validation.',
+            ],
+            [
+              <Code key="services">src/worker/services</Code>,
+              'The logic: sending, push, sessions, passkeys, retention.',
+            ],
+            [<Code key="repos">src/worker/repositories</Code>, 'The only code that talks to D1.'],
+            [<Code key="hub">src/worker/hub</Code>, 'The per-channel Durable Object.'],
+            [
+              <Code key="shared">src/shared</Code>,
+              'Schemas and limits used by the Worker, the web app and the CLI.',
+            ],
+            [
+              <Code key="client">src/client</Code>,
+              'The web app (a React PWA) and its service worker.',
+            ],
+            [
+              <Code key="cli">src/cli</Code>,
+              'The CLI, bundled into one file that the Worker serves.',
+            ],
+          ]}
+        />
+      </Subsection>
+    </Section>
+  );
+}
