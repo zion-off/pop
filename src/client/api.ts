@@ -12,6 +12,7 @@ import {
   passkeysResponseSchema,
   testPushResponseSchema,
   type PushSubscriptionInput,
+  type UpdateChannelBody,
 } from '../shared/schemas.ts';
 import {
   loginOptionsResponseSchema,
@@ -86,7 +87,7 @@ export const api = {
 
   channels: () => call(channelsResponseSchema, 'GET', '/channels'),
   createChannel: (name: string) => call(createChannelResponseSchema, 'POST', '/channels', { name }),
-  updateChannel: (id: string, changes: { name?: string; retentionDays?: number | null }) =>
+  updateChannel: (id: string, changes: UpdateChannelBody) =>
     call(z.object({ channel: channelSchema }), 'PATCH', `/channels/${id}`, changes),
   deleteChannel: (id: string) => call(okSchema, 'DELETE', `/channels/${id}`),
   createKey: (channelId: string) =>

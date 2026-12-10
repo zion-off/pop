@@ -19,6 +19,7 @@ import {
   GlassDropdownMenuTrigger,
 } from '@/components/liquid-glass/glass-dropdown-menu';
 import { Screen } from './Screen.tsx';
+import { ChannelPush } from './ChannelPush.tsx';
 import { KeyList, RevealedKeyPage, type RevealedKey } from './Keys.tsx';
 import { RetentionInput } from './RetentionInput.tsx';
 import { SwipeableRow } from './SwipeableRow.tsx';
@@ -227,6 +228,8 @@ function ChannelDetail({
           />
         </div>
       </GroupSection>
+
+      <ChannelPush channel={channel} onChanged={onChanged} />
     </Screen>
   );
 }
