@@ -16,27 +16,31 @@ pop logs -c deploys -f                       # on any machine, to watch the chan
 
 Messages go to a named channel. pop keeps them for a while, sends a push notification to your phone if you turn that on, and streams them live to anything watching the channel.
 
-pop is self-hosted, so you run your own instance. Examples here use `https://pop.zzzzion.com`, the instance this repository deploys to. Replace it with your own URL (see [Running your own](#running-your-own)).
+pop is self-hosted, so you run your own instance. Examples here use `https://pop.example.com` as the server URL. Replace it with your own (see [Running your own](#running-your-own)).
 
 ## Getting started
 
-1. Install the CLI. You need Node 24 or newer and curl.
+1. Install the CLI. You need Node 24 or newer and curl. `POP_URL` tells the installer which server to download the CLI from, since every instance serves it.
 
    ```sh
-   curl -fsSL https://pop.zzzzion.com/install.sh | sh
+   curl -fsSL https://pop.example.com/install.sh | POP_URL=https://pop.example.com sh
    ```
 
 2. Open your instance in Safari and add it to your Home Screen. Open it from there, register a passkey (Face ID) and turn on notifications.
 3. In the app, create a channel and copy its API key. The key is shown once.
-4. Connect the CLI to your instance and store the key:
+4. Tell the CLI where your instance is:
+
+   ```sh
+   pop config url https://pop.example.com
+   ```
+
+5. Store the channel's key. It asks for the key and does not echo it:
 
    ```sh
    pop login deploys
    ```
 
-   It asks for the server URL (for example `https://pop.zzzzion.com`) and then the key.
-
-5. Send a message and read it back:
+6. Send a message and read it back:
 
    ```sh
    pop send -c deploys "hello"
@@ -55,13 +59,13 @@ A message has an optional title (up to 200 characters, defaulting to the channel
 
 ## CLI
 
-The CLI has no built-in server. `pop login` asks for the server URL the first time, or you can set it directly:
+The CLI has no built-in server, so the first thing to do is set one:
 
 ```sh
-pop config url https://pop.zzzzion.com
+pop config url https://pop.example.com
 ```
 
-The URL is saved in `~/.config/pop/config.json`. Until one is set, `send`, `logs` and `update` exit with an error. `pop config` shows the current URL.
+The URL is saved in `~/.config/pop/config.json`. `pop config url` prints the stored URL, and `pop config` shows the settings. Until a URL is set, `send`, `logs` and `update` exit with an error. If you skip this step, `pop login` asks for the URL the first time you run it on a terminal.
 
 ```sh
 pop login deploys                        # asks for the server URL if none is set, then the channel's key
@@ -172,8 +176,6 @@ pnpm dev        # runs the server and the web app locally
 
 On a new instance, the first visit asks for the setup token and a passkey. Registration closes once a passkey exists, and you add other devices from Settings while signed in. There are no user accounts, so anyone who can sign in sees every channel.
 
-Deploying is covered in the next section.
-
 ## For the nerds
 
 pop is a Cloudflare Worker written in TypeScript with Hono, and the same Worker serves the web app as static assets. Messages, channels, keys and settings live in D1, Cloudflare's SQLite database. The tables are created on the first request after a deploy, so there is no migration step.
@@ -182,4 +184,4 @@ Sending a message inserts it into D1, then in parallel sends a Web Push to every
 
 Retention is applied when reading, so an expired message disappears at once. An hourly cron trigger deletes the rows, along with expired sessions and passkey challenges. API keys are stored as SHA-256 hashes. Sign-in uses WebAuthn passkeys, and a session is an `HttpOnly`, `SameSite=Strict` cookie that lasts 30 days. The endpoints that take an API key do not use cookies.
 
-Production is defined in `infra/main.tf` with Terraform. It creates the D1 database and the Worker, with its bindings, assets, Durable Object class and cron trigger. You need a Cloudflare account with Workers, D1 and Durable Objects. Set the hostname in the `hostname` local, and point that hostname at the Worker yourself, since Terraform does not create a route. `.github/workflows/deploy.yml` runs CI and deploys on every push to `main`, and `pnpm keygen --ssm` stores the VAPID keys and setup token in AWS SSM Parameter Store for that workflow. CI runs `pnpm format:check`, `pnpm typecheck`, `pnpm test` and `pnpm build` on Node 24 and 26.
+Running it needs a Cloudflare account with Workers, D1 and Durable Objects.
