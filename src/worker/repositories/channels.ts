@@ -32,6 +32,8 @@ export type RetentionContext = {
 };
 
 const countSchema = z.object({ total: z.number().int() });
+const channelRefSchema = z.object({ channelId: z.string(), channelName: z.string() });
+export type ChannelRef = z.infer<typeof channelRefSchema>;
 
 const SELECT_WITH_COUNT = `
   SELECT c.id, c.name, c.retention_days AS retentionDays, c.push_enabled AS pushEnabled,
@@ -60,6 +62,15 @@ export class ChannelRepository {
     return queryFirst(
       this.db.prepare(`${SELECT_WITH_COUNT} WHERE c.id = ?3`).bind(now, defaultRetentionDays, id),
       storedChannelSchema,
+    );
+  }
+
+  findRef(id: string): Promise<ChannelRef | null> {
+    return queryFirst(
+      this.db
+        .prepare('SELECT id AS channelId, name AS channelName FROM channels WHERE id = ?')
+        .bind(id),
+      channelRefSchema,
     );
   }
 

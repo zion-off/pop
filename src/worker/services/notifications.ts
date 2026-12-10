@@ -2,6 +2,7 @@ import { LIMITS } from '../../shared/limits.ts';
 import type { MessagePage, MessageQuery, NotificationPage } from '../../shared/schemas.ts';
 import { HttpError } from '../errors.ts';
 import type { AuthenticatedKey } from '../repositories/apiKeys.ts';
+import type { ChannelRef } from '../repositories/channels.ts';
 import type { NotificationQuery, NotificationRepository } from '../repositories/notifications.ts';
 import type { SettingsRepository } from '../repositories/settings.ts';
 import type { PushPayload } from '../../shared/push.ts';
@@ -11,25 +12,48 @@ import type { PushSender } from './push.ts';
 export type SendInput = { title: string | undefined; message: string };
 export type SendResult = { id: number; delivered: number };
 
+export interface ChannelDirectory {
+  findRef(id: string): Promise<ChannelRef | null>;
+}
+
 export class NotificationService {
   private readonly notifications: NotificationRepository;
   private readonly settings: SettingsRepository;
   private readonly sender: PushSender;
   private readonly broadcaster: MessageBroadcaster;
+  private readonly channels: ChannelDirectory;
 
   constructor(
     notifications: NotificationRepository,
     settings: SettingsRepository,
     sender: PushSender,
     broadcaster: MessageBroadcaster,
+    channels: ChannelDirectory,
   ) {
     this.notifications = notifications;
     this.settings = settings;
     this.sender = sender;
     this.broadcaster = broadcaster;
+    this.channels = channels;
   }
 
   async send(channel: AuthenticatedKey, input: SendInput): Promise<SendResult> {
+    return this.publish(channel, input, channel.pushEnabled ? null : 'channel push is off');
+  }
+
+  // The person writing in the app is the one a push would alert, so it never pushes.
+  async sendFromApp(channelId: string, input: SendInput): Promise<SendResult> {
+    const channel = await this.channels.findRef(channelId);
+    if (channel === null) throw new HttpError(404, 'Channel not found');
+    return this.publish(channel, input, 'sent from the app');
+  }
+
+  // `skipPushReason` is null when the message should be pushed.
+  private async publish(
+    channel: ChannelRef,
+    input: SendInput,
+    skipPushReason: string | null,
+  ): Promise<SendResult> {
     const title = input.title ?? channel.channelName;
     const createdAt = Date.now();
     const id = await this.notifications.insert({
@@ -40,7 +64,10 @@ export class NotificationService {
     });
     if (id === null) throw new HttpError(404, 'Channel not found');
     const [delivered] = await Promise.all([
-      this.deliverPush(channel, { title, message: input.message, channel: channel.channelName }),
+      this.deliverPush(
+        { title, message: input.message, channel: channel.channelName },
+        skipPushReason,
+      ),
       this.broadcaster.broadcast(channel.channelId, {
         id,
         channelId: channel.channelId,
@@ -103,9 +130,9 @@ export class NotificationService {
     await this.notifications.clearChannel(channelId);
   }
 
-  private async deliverPush(channel: AuthenticatedKey, payload: PushPayload): Promise<number> {
-    if (!channel.pushEnabled) {
-      console.log('push skipped', { channel: channel.channelName, reason: 'channel push is off' });
+  private async deliverPush(payload: PushPayload, skipReason: string | null): Promise<number> {
+    if (skipReason !== null) {
+      console.log('push skipped', { channel: payload.channel, reason: skipReason });
       return 0;
     }
     return this.sender.send(payload);

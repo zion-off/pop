@@ -69,7 +69,13 @@ export function createContainer(env: Bindings, requestUrl: string): Container {
     subscriptions,
     auth: new AuthService(webauthn, new SetupGate(config.SETUP_TOKEN), sessions, credentials),
     channels: new ChannelService(channelRepository, apiKeys, settings, hub),
-    notifications: new NotificationService(notificationRepository, settings, pushSender, hub),
+    notifications: new NotificationService(
+      notificationRepository,
+      settings,
+      pushSender,
+      hub,
+      channelRepository,
+    ),
     retention: createRetentionService(db),
   };
 }

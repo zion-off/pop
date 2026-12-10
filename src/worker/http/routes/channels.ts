@@ -1,6 +1,11 @@
 import { Hono } from 'hono';
-import { createChannelBodySchema, updateChannelBodySchema } from '../../../shared/schemas.ts';
+import {
+  createChannelBodySchema,
+  sendBodySchema,
+  updateChannelBodySchema,
+} from '../../../shared/schemas.ts';
 import type { AppEnv } from '../env.ts';
+import { limitMessageBody } from '../middleware.ts';
 import { stringIdParamSchema, validate } from '../validate.ts';
 
 export const channelRoutes = new Hono<AppEnv>();
@@ -38,6 +43,21 @@ channelRoutes.delete('/:id/notifications', validate('param', stringIdParamSchema
   await c.var.container.notifications.clearChannel(c.req.valid('param').id);
   return c.json({ ok: true as const });
 });
+
+// Sends a message as the signed-in user. It reaches listeners but skips Web Push.
+channelRoutes.post(
+  '/:id/messages',
+  limitMessageBody,
+  validate('param', stringIdParamSchema),
+  validate('json', sendBodySchema),
+  async (c) => {
+    const { title, message } = c.req.valid('json');
+    return c.json(
+      await c.var.container.notifications.sendFromApp(c.req.valid('param').id, { title, message }),
+      201,
+    );
+  },
+);
 
 export const keyRoutes = new Hono<AppEnv>();
 

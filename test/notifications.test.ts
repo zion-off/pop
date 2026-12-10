@@ -28,7 +28,17 @@ function setup({ channelGone = false } = {}) {
       return 1;
     },
   };
-  const service = new NotificationService(notifications as never, {} as never, sender, broadcaster);
+  const channels = {
+    findRef: async (id: string) =>
+      id === 'c1' ? { channelId: 'c1', channelName: 'deploys' } : null,
+  };
+  const service = new NotificationService(
+    notifications as never,
+    {} as never,
+    sender,
+    broadcaster,
+    channels,
+  );
   return { service, stored, pushed, broadcast };
 }
 
@@ -57,6 +67,23 @@ describe('NotificationService.send', () => {
     assert.deepEqual(pushed, []);
     assert.equal(broadcast[0]?.id, 42);
     assert.equal(broadcast[0]?.title, 'Build');
+  });
+
+  it('stores and broadcasts a message sent from the app without pushing', async () => {
+    const { service, stored, pushed, broadcast } = setup();
+    const result = await service.sendFromApp('c1', { title: undefined, message: 'hi' });
+    assert.deepEqual(result, { id: 42, delivered: 0 });
+    assert.equal(stored[0]?.title, 'deploys');
+    assert.deepEqual(pushed, []);
+    assert.equal(broadcast[0]?.message, 'hi');
+  });
+
+  it('rejects a message sent from the app to an unknown channel', async () => {
+    const { service, stored } = setup();
+    await assert.rejects(service.sendFromApp('missing', { title: undefined, message: 'hi' }), {
+      status: 404,
+    });
+    assert.deepEqual(stored, []);
   });
 
   it('rejects a send when the channel is deleted before the insert', async () => {
