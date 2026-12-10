@@ -11,7 +11,7 @@ import {
 import { formatTime } from '../lib/format.ts';
 import { LIMITS } from '../../shared/limits.ts';
 import type { StoredNotification } from '../../shared/schemas.ts';
-import { ChannelSend } from './ChannelSend.tsx';
+import { ChannelSend, ChannelSendSkeleton } from './ChannelSend.tsx';
 import { Screen } from './Screen.tsx';
 import { Button, EmptyState, LoadFailure, SkeletonBar, SubpageHeader, useConfirm } from './ui.tsx';
 
@@ -23,14 +23,24 @@ function replyTitle(title: string): string {
   return Array.from(`${REPLY_PREFIX}${title}`).slice(0, LIMITS.title).join('');
 }
 
+// Mirrors NotificationBody: each bar sits in a box the height of its line of text (a 25px title,
+// a 22.5px message line and an 18px time). Most messages are one line, so it shows one.
 function NotificationSkeleton() {
   return (
-    <div role="status" aria-label="Loading notification" className="grid gap-2">
-      <SkeletonBar width="55%" height={18} />
-      <SkeletonBar width="92%" height={14} />
-      <SkeletonBar width="70%" height={14} />
-      <SkeletonBar width="35%" height={11} />
-    </div>
+    <>
+      <div role="status" aria-label="Loading notification" className="grid gap-2">
+        <div className="flex h-[25px] items-center">
+          <SkeletonBar width="55%" height={18} />
+        </div>
+        <div className="flex h-[22.5px] items-center">
+          <SkeletonBar width="80%" height={14} />
+        </div>
+        <div className="flex h-[18px] items-center">
+          <SkeletonBar width="35%" height={11} />
+        </div>
+      </div>
+      <ChannelSendSkeleton prefilledTitle />
+    </>
   );
 }
 
@@ -90,6 +100,16 @@ function NotificationContent({ resource, notification, onBack }: ContentProps) {
   return <NotificationSkeleton />;
 }
 
+// The channel's name once loaded, a skeleton bar on the first load, and a plain label once it
+// has failed. A retry keeps the label, since the body keeps showing the failure until it works.
+function headerTitle(
+  resource: Resource<StoredNotification>,
+  notification: StoredNotification | null,
+): string | null {
+  if (notification !== null) return notification.channelName;
+  return resource.error === null ? null : 'Notification';
+}
+
 // One notification, opened from the list or the lock screen, with a form to reply in its channel.
 export function NotificationPage({ id }: { id: number }) {
   const loader = useMemo(() => createResourceLoader(() => api.notification(id)), [id]);
@@ -116,7 +136,7 @@ export function NotificationPage({ id }: { id: number }) {
       refreshBusy={resource.loading}
       header={
         <SubpageHeader
-          title={notification?.channelName ?? 'Notification'}
+          title={headerTitle(resource, notification)}
           backLabel="Back to notifications"
           onBack={closeNotification}
           action={
