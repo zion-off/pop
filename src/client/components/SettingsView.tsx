@@ -4,7 +4,6 @@ import { configLoader, passkeysLoader, useAction, useResource } from '../hooks.t
 import { formatTime } from '../lib/format.ts';
 import { registerPasskey } from '../lib/passkeys.ts';
 import { COLOR_MODES, useColorMode, type ColorMode } from '../lib/theme.ts';
-import { GlassActionButton } from '@/components/liquid-glass/glass-action-button';
 import { toast } from '@/components/liquid-glass/glass-toast';
 import { RetentionInput } from './RetentionInput.tsx';
 import { SwipeableRow } from './SwipeableRow.tsx';
@@ -36,6 +35,12 @@ const COLOR_MODE_OPTIONS = COLOR_MODES.map((value) => ({
 
 function PushSection() {
   const push = usePush();
+  const test = useAction();
+  const sendTest = () =>
+    void test.run(async () => {
+      await push.sendTest();
+      toast.success('Test notification sent');
+    });
   const toggleable = push.status === 'on' || push.status === 'off';
 
   return (
@@ -65,24 +70,14 @@ function PushSection() {
       )}
       {push.status === 'on' && (
         <div className="border-t border-hairline py-3">
-          <GlassActionButton
-            material="tinted"
-            size="md"
-            className="bg-accent text-on-accent"
-            pendingLabel="Sending"
-            successLabel="Sent"
-            errorLabel="Try Again"
-            resetAfter={3000}
-            onAction={push.sendTest}
-            onActionError={(failure) =>
-              toast.error(failure instanceof Error ? failure.message : 'Test failed.')
-            }
-          >
-            Send Test Notification
-          </GlassActionButton>
+          <div className="flex justify-end">
+            <Button loading={test.pending} onClick={sendTest}>
+              Send Test Notification
+            </Button>
+          </div>
         </div>
       )}
-      <ErrorBanner message={push.error} />
+      <ErrorBanner message={push.error ?? test.error} />
     </GroupSection>
   );
 }
@@ -104,7 +99,7 @@ function RetentionSection() {
               className="flex items-center justify-between gap-3"
             >
               <SkeletonBar width="24%" height={28} />
-              <SkeletonBar width="32%" height={28} />
+              <SkeletonBar width="9rem" height={40} />
             </div>
           )}
           {config.data !== null && (

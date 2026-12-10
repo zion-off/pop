@@ -6,7 +6,8 @@ import { InstallPrompt } from './components/InstallPrompt.tsx';
 import { NotificationsView } from './components/NotificationsView.tsx';
 import { SettingsView } from './components/SettingsView.tsx';
 import { SignIn } from './components/SignIn.tsx';
-import { LoadFailure, NotificationListSkeleton } from './components/ui.tsx';
+import { Screen } from './components/Screen.tsx';
+import { LoadFailure, NotificationListSkeleton, SkeletonBar } from './components/ui.tsx';
 import { stateLoader, useResource, useRoute } from './hooks.ts';
 import { needsHomeScreenInstall } from './lib/platform.ts';
 import { resyncPush } from './lib/push.ts';
@@ -46,17 +47,17 @@ export function App() {
   }
   if (state.data === null) {
     return (
-      <div className="min-h-dvh bg-surface">
-        <main className="mx-auto grid max-w-lg gap-5 px-4 pt-[calc(0.5rem+env(safe-area-inset-top))] pb-[calc(6rem+env(safe-area-inset-bottom))]">
-          <div className="grid gap-4">
-            <div className="flex min-h-11 items-center justify-between gap-2" aria-hidden="true">
-              <div className="h-9 w-40 rounded-lg bg-surface-subtle" />
-              <div className="size-10" />
-            </div>
-            <NotificationListSkeleton />
+      <Screen
+        gap={4}
+        header={
+          <div className="flex min-h-11 items-center justify-between gap-2" aria-hidden="true">
+            <SkeletonBar width="10rem" height={22} />
+            <div className="size-8 rounded-full bg-surface-subtle" />
           </div>
-        </main>
-      </div>
+        }
+      >
+        <NotificationListSkeleton />
+      </Screen>
     );
   }
   if (!state.data.authenticated) {
