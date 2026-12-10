@@ -4,6 +4,7 @@ import { api } from '../api.ts';
 import type { PagedNotifications } from '../hooks.ts';
 import {
   channelsLoader,
+  deleteNotification,
   navigateToRoute,
   useAction,
   usePagedNotifications,
@@ -91,7 +92,7 @@ function NotificationItems({
               onOpenChange={(isOpen) => setSwipedId(isOpen ? item.id : null)}
               onDelete={() => {
                 void action.run(async () => {
-                  await paged.remove(item.id);
+                  await deleteNotification(item.id);
                   setSwipedId(null);
                   setExpandedId((current) => (current === item.id ? null : current));
                 });

@@ -124,10 +124,22 @@ export type PagedNotifications = {
   error: string | null;
   refresh: () => void;
   loadMore: () => void;
-  remove: (id: number) => Promise<void>;
 };
 
 const notificationPageCache = new Map<string | null, NotificationPage>();
+const removalListeners = new Set<(id: number) => void>();
+
+// Deletes a notification and drops it from every list, mounted or cached, that shows it.
+export async function deleteNotification(id: number): Promise<void> {
+  await api.deleteNotification(id);
+  for (const [channelId, page] of notificationPageCache) {
+    notificationPageCache.set(channelId, {
+      ...page,
+      items: page.items.filter((item) => item.id !== id),
+    });
+  }
+  for (const listener of removalListeners) listener(id);
+}
 
 export function usePagedNotifications(channelId: string | null): PagedNotifications {
   const cached = notificationPageCache.get(channelId);
@@ -179,22 +191,16 @@ export function usePagedNotifications(channelId: string | null): PagedNotificati
     if (nextBefore !== null) fetchPage(nextBefore);
   }, [fetchPage, nextBefore]);
 
-  const remove = useCallback(
-    async (id: number) => {
-      await api.deleteNotification(id);
-      setItems((previous) => {
-        const next = previous.filter((item) => item.id !== id);
-        const existing = notificationPageCache.get(channelId);
-        if (existing !== undefined) {
-          notificationPageCache.set(channelId, { ...existing, items: next });
-        }
-        return next;
-      });
-    },
-    [channelId],
-  );
+  useEffect(() => {
+    const onRemoved = (id: number) =>
+      setItems((previous) => previous.filter((item) => item.id !== id));
+    removalListeners.add(onRemoved);
+    return () => {
+      removalListeners.delete(onRemoved);
+    };
+  }, []);
 
-  return { items, hasMore: nextBefore !== null, loading, error, refresh, loadMore, remove };
+  return { items, hasMore: nextBefore !== null, loading, error, refresh, loadMore };
 }
 
 export const ROUTES = ['notifications', 'channels', 'settings'] as const;

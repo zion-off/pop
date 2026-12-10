@@ -1,7 +1,13 @@
 import { useMemo } from 'react';
 import { TrashIcon } from '@phosphor-icons/react';
 import { api } from '../api.ts';
-import { createResourceLoader, navigateToRoute, useResource, type Resource } from '../hooks.ts';
+import {
+  createResourceLoader,
+  deleteNotification,
+  navigateToRoute,
+  useResource,
+  type Resource,
+} from '../hooks.ts';
 import { formatTime } from '../lib/format.ts';
 import { LIMITS } from '../../shared/limits.ts';
 import type { StoredNotification } from '../../shared/schemas.ts';
@@ -99,7 +105,7 @@ export function NotificationPage({ id }: { id: number }) {
       description: 'This cannot be undone.',
       confirmLabel: 'Delete',
       onConfirm: async () => {
-        await api.deleteNotification(id);
+        await deleteNotification(id);
         back();
       },
     });
