@@ -24,6 +24,18 @@ If you get a `401`, the key is wrong or has been revoked. A `429` means you hit 
 
 A channel can have several keys, and you can revoke each one separately. In the app you can read all your notifications together or filter by channel.
 
+### Reading a channel
+
+A channel's key can also read that channel's messages:
+
+```sh
+curl "https://pop.zzzzion.com/api/messages?limit=20" -H "Authorization: Bearer $POP_KEY"
+```
+
+You get `{ "items", "next" }`, newest first. Pass `before=<next>` to page back, or `after=<id>` to page forward (oldest first). `limit` is 1 to 100 and defaults to 30. Expired messages are never returned. Reads are limited to 120 requests a minute per key.
+
+`GET /api/messages/stream` upgrades to a WebSocket and sends each new message of the channel as JSON the moment it is sent. Send the text `ping` every 30 seconds or so and the server answers `pong`. A key can hold at most 10 sockets open at once. Revoking the key or deleting the channel closes the socket with code 1008.
+
 ## The CLI
 
 There is also a CLI:
