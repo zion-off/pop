@@ -22,7 +22,7 @@ createRoot(root).render(
   <StrictMode>
     <IconContext.Provider value={{ weight: 'bold' }}>
       <App />
-      <GlassToaster />
+      <GlassToaster gather={false} />
     </IconContext.Provider>
   </StrictMode>,
 );
