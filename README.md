@@ -79,7 +79,7 @@ pop update                               # install the latest version
 
 `send` takes the message from its arguments or from standard input and prints the message id (`-q` hides it). `-t` sets the title.
 
-`logs` prints oldest first, one message per line: the time in UTC, the title, then the body. Extra lines of a multi-line body are indented. `-n N` picks how many of the most recent messages to show (`all` for everything, 10 by default). `-f` keeps running and prints new messages as they arrive. It reconnects if the connection drops and prints what it missed, and it exits with an error if the key is revoked. `-n 0 -f` prints only new messages. `--json` prints one JSON object per line, in the format described under [HTTP API](#http-api), which is the form to use when another program reads the output.
+`logs` prints oldest first, one message per line: the time in UTC, the title, then the body. Extra lines of a multi-line body are indented. `-n N` picks how many of the most recent messages to show (`all` for everything, 10 by default). `-f` keeps running and prints new messages as they arrive. It reconnects if the connection drops and prints what it missed, and it exits with an error if the key is revoked. `-n 0 -f` prints only new messages. `--json` prints one JSON object per line, which is the form to use when another program reads the output. The fields are `id`, `channelId`, `channelName`, `title`, `message` and `createdAt` (Unix time in milliseconds).
 
 `login` reads the key from standard input when it is not a terminal, so `pop login deploys < keyfile` works. In that case there is nothing to ask, so set the server URL first with `pop config url`. The key goes into the macOS Keychain, or the Linux Secret Service through `secret-tool`. Without either, such as on a headless server, it is written to `~/.config/pop/keys.json` with mode 600 and the CLI tells you so.
 
@@ -129,29 +129,6 @@ A push goes to every device that has notifications turned on. Its title is cut t
 | `send`                        | 30 requests a minute per key                                |
 | Reading and opening a stream  | 120 requests a minute per key                               |
 | Bad keys and sign-in attempts | 10 a minute per address                                     |
-
-## HTTP API
-
-The CLI is built on three endpoints, and anything that can make an HTTP request can use them. All three take the channel's key as `Authorization: Bearer <key>`.
-
-`POST /api/send` takes JSON with a required `message` and an optional `title`. On success it returns `201` with `{ "id": 42, "delivered": 1 }`. `delivered` is how many devices the push service accepted the message for, and is `0` when the channel has push turned off. Errors: `400` for an invalid body, `401` for a wrong or revoked key, `413` for a body over 32 KB, `429` when rate limited.
-
-`GET /api/messages` returns `{ "items": [...], "next": 31 }`. Each item is a message:
-
-```json
-{
-  "id": 42,
-  "channelId": "6f1c0c1e-5b7e-4a0a-9a52-2f0f0a1d9c11",
-  "channelName": "deploys",
-  "title": "Deploy",
-  "message": "Finished",
-  "createdAt": 1796880053000
-}
-```
-
-`createdAt` is Unix time in milliseconds. Items come newest first. Pass `next` back as `before` to get the following page, and `next` is `null` on the last one. `after=<id>` reads the other way, oldest first, and then `next` is the value for the following `after`. `limit` is 1 to 100 and defaults to 30.
-
-`GET /api/messages/stream` opens a WebSocket that delivers each new message as a JSON text frame in the same format. Browsers cannot set the `Authorization` header on a WebSocket, so use a client that can, such as Node's built-in `WebSocket` with its `headers` option. Send the text frame `ping` every 30 seconds to keep the connection open, and the server answers `pong`. The stream carries only messages sent while you are connected. After a reconnect, read `after=<last id you handled>` to get what you missed, and skip ids you have already seen, since messages sent at nearly the same moment can arrive out of id order. `pop logs -f` does exactly this. A key can have 10 streams open at once. If the key is revoked or the channel is deleted, the server closes the socket with code 1008.
 
 ## Running your own
 
