@@ -38,7 +38,3 @@ node -e "crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign
 ```
 
 Paste the three values on the setup page. Then open your instance, register a passkey with the setup token and create a channel.
-
-## Documentation
-
-Your instance serves its own documentation at `/documentation`: setup, the CLI, the HTTP API, limits and how it works. The examples there use your server's address.
