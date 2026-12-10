@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ComponentPropsWithoutRef, type ReactNode } from 'react';
+import { useEffect, useState, type ComponentPropsWithoutRef, type ReactNode } from 'react';
 import { CaretLeftIcon, EyeIcon, EyeSlashIcon, WarningIcon } from '@phosphor-icons/react';
 import { Field, FieldLabel } from '@ui-sdk/react/field';
 import { GlassInput, GlassInputError } from '@/components/liquid-glass/glass-input';
@@ -28,7 +28,6 @@ const BUTTON_TONE_CLASSES: Record<ButtonVariant, string> = {
 
 // sm is a 32px button in a section title; base is 40px (header rows); lg is 48px (a form's main action).
 const BUTTON_SIZES = { sm: 'sm', base: 'md', lg: 'lg' } as const;
-const ICON_ONLY_WIDTHS = { sm: 'w-8', base: 'w-10', lg: 'w-12' } as const;
 
 type ButtonProps = Omit<ComponentPropsWithoutRef<'button'>, 'className' | 'onClick'> & {
   onClick?: () => void;
@@ -54,10 +53,10 @@ export function Button({
     <GlassButton
       type={type}
       material="tinted"
-      size={BUTTON_SIZES[size]}
+      size={iconOnly ? 'md' : BUTTON_SIZES[size]}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
-      className={`${BUTTON_TONE_CLASSES[variant]} ${iconOnly ? `${ICON_ONLY_WIDTHS[size]} !px-0` : ''} ${className}`}
+      className={`${BUTTON_TONE_CLASSES[variant]} ${iconOnly ? 'w-10 !px-0' : ''} ${className}`}
       {...rest}
     >
       {children}
@@ -420,75 +419,6 @@ export function useConfirm() {
   );
 
   return { ask, dialog };
-}
-
-type FormDialogProps = {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  title: string;
-  submitLabel: string;
-  canSubmit: boolean;
-  onSubmit: () => Promise<void>;
-  children: ReactNode;
-};
-
-// A short form that holds the page. It stays open while onSubmit runs; if that fails it shows a
-// toast and opens again with the text as it was.
-export function FormDialog({
-  open,
-  onOpenChange,
-  title,
-  submitLabel,
-  canSubmit,
-  onSubmit,
-  children,
-}: FormDialogProps) {
-  const submitButton = useRef<HTMLButtonElement>(null);
-  const failed = useRef(false);
-
-  const handleOpenChange = (next: boolean) => {
-    if (!next && failed.current) {
-      failed.current = false;
-      onOpenChange(true);
-      return;
-    }
-    onOpenChange(next);
-  };
-
-  return (
-    <GlassDialog open={open} onOpenChange={handleOpenChange}>
-      <GlassDialogContent>
-        <GlassDialogTitle>{title}</GlassDialogTitle>
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (canSubmit) submitButton.current?.click();
-          }}
-          className="grid gap-4"
-        >
-          {children}
-          <GlassDialogFooter>
-            <GlassDialogClose>Cancel</GlassDialogClose>
-            <GlassDialogClose
-              ref={submitButton}
-              variant="solid"
-              disabled={!canSubmit}
-              action={async () => {
-                try {
-                  await onSubmit();
-                } catch (failure) {
-                  failed.current = true;
-                  toast.error(failure instanceof Error ? failure.message : 'Something went wrong.');
-                }
-              }}
-            >
-              {submitLabel}
-            </GlassDialogClose>
-          </GlassDialogFooter>
-        </form>
-      </GlassDialogContent>
-    </GlassDialog>
-  );
 }
 
 export function DestructiveActionRow({

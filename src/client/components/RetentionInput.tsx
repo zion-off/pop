@@ -82,7 +82,7 @@ export function RetentionInput({ label, value, allowDefault, defaultDays, onSave
           onBlur={flush}
           clearable={false}
           end={<span className="text-[14px] text-ink-secondary">days</span>}
-          className="w-36 bg-surface-subtle text-ink"
+          className="w-28 bg-surface-subtle text-ink"
         />
       </Field>
       {validationError !== undefined && (

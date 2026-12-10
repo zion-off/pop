@@ -263,13 +263,12 @@ export function NotificationsView() {
           </h1>
           <Button
             variant="ghost"
-            size="sm"
             iconOnly
             aria-label="Group by channel"
             aria-pressed={byChannel}
             onClick={toggleGrouping}
           >
-            <SquareStackIcon size={20} filled={byChannel} />
+            <SquareStackIcon size={22} filled={byChannel} />
           </Button>
         </div>
       }

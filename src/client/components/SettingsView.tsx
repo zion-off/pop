@@ -99,7 +99,7 @@ function RetentionSection() {
               className="flex items-center justify-between gap-3"
             >
               <SkeletonBar width="24%" height={28} />
-              <SkeletonBar width="9rem" height={40} />
+              <SkeletonBar width="7rem" height={40} />
             </div>
           )}
           {config.data !== null && (

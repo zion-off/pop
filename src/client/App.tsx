@@ -52,7 +52,7 @@ export function App() {
         header={
           <div className="flex min-h-11 items-center justify-between gap-2" aria-hidden="true">
             <SkeletonBar width="10rem" height={22} />
-            <div className="size-8 rounded-full bg-surface-subtle" />
+            <div className="size-10 rounded-full bg-surface-subtle" />
           </div>
         }
       >

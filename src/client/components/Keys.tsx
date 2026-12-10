@@ -63,12 +63,11 @@ export function RevealedKeyPage({
         headerAction={
           <Button
             variant="ghost"
-            size="sm"
             iconOnly
             aria-label="Copy key"
             onClick={() => copy('Key', revealed.key)}
           >
-            <CopyIcon size={16} />
+            <CopyIcon size={18} />
           </Button>
         }
       >
@@ -84,12 +83,11 @@ export function RevealedKeyPage({
         headerAction={
           <Button
             variant="ghost"
-            size="sm"
             iconOnly
             aria-label="Copy example"
             onClick={() => copy('Example', example)}
           >
-            <CopyIcon size={16} />
+            <CopyIcon size={18} />
           </Button>
         }
       >
