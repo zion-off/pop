@@ -202,7 +202,7 @@ export function HttpApiSection() {
           for scripts, which should use an API key.
         </P>
         {SESSION_ROUTES.map(({ title, routes }) => (
-          <div key={title} className="grid gap-2">
+          <div key={title} className="grid grid-cols-[minmax(0,1fr)] gap-2">
             <h4 className="text-[14px] font-semibold text-ink">{title}</h4>
             <Table
               head={['Method', 'Path', 'Purpose']}
