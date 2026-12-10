@@ -8,6 +8,7 @@ import {
   createKeyResponseSchema,
   errorSchema,
   notificationPageSchema,
+  notificationResponseSchema,
   okSchema,
   passkeysResponseSchema,
   sendResponseSchema,
@@ -106,6 +107,10 @@ export const api = {
     if (before !== null) query.set('before', String(before));
     return call(notificationPageSchema, 'GET', `/notifications?${query}`);
   },
+  notification: (id: number) =>
+    call(notificationResponseSchema, 'GET', `/notifications/${id}`).then(
+      (response) => response.notification,
+    ),
   deleteNotification: (id: number) => call(okSchema, 'DELETE', `/notifications/${id}`),
 
   subscribe: (subscription: PushSubscriptionInput) =>

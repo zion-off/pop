@@ -3,6 +3,7 @@ import { setUnauthorizedHandler } from './api.ts';
 import { ChannelsView } from './components/ChannelsView.tsx';
 import { FloatingNav } from './components/FloatingNav.tsx';
 import { InstallPrompt } from './components/InstallPrompt.tsx';
+import { NotificationPage } from './components/NotificationPage.tsx';
 import { NotificationsView } from './components/NotificationsView.tsx';
 import { SettingsView } from './components/SettingsView.tsx';
 import { SignIn } from './components/SignIn.tsx';
@@ -13,7 +14,7 @@ import { needsHomeScreenInstall } from './lib/platform.ts';
 import { resyncPush } from './lib/push.ts';
 
 function Main({ onSignedOut }: { onSignedOut: () => void }) {
-  const route = useRoute();
+  const { route, notificationId } = useRoute();
 
   useEffect(() => {
     resyncPush().catch((error: Error) => console.error('push resync failed', error.message));
@@ -21,7 +22,12 @@ function Main({ onSignedOut }: { onSignedOut: () => void }) {
 
   return (
     <>
-      {route === 'notifications' && <NotificationsView />}
+      {route === 'notifications' &&
+        (notificationId === null ? (
+          <NotificationsView />
+        ) : (
+          <NotificationPage key={notificationId} id={notificationId} />
+        ))}
       {route === 'channels' && <ChannelsView />}
       {route === 'settings' && <SettingsView onSignedOut={onSignedOut} />}
       <FloatingNav route={route} />

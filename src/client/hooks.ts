@@ -2,12 +2,14 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import { z } from 'zod';
 import { swMessageSchema } from '../shared/push.ts';
 import type { NotificationPage, StoredNotification } from '../shared/schemas.ts';
-import { api } from './api.ts';
+import { ApiError, api } from './api.ts';
 import { readPushStatus } from './lib/push.ts';
 
 export type Resource<T> = {
   data: T | null;
   error: string | null;
+  // The HTTP status of the last failure, or null when it had none.
+  errorStatus: number | null;
   loading: boolean;
   reload: () => void;
 };
@@ -39,6 +41,7 @@ export const pushStatusLoader = createResourceLoader(readPushStatus);
 export function useResource<T>(loader: ResourceLoader<T>): Resource<T> {
   const [data, setData] = useState<T | null>(() => loader.readCache());
   const [error, setError] = useState<string | null>(null);
+  const [errorStatus, setErrorStatus] = useState<number | null>(null);
   const [loading, setLoading] = useState(() => loader.readCache() === null);
   const [version, setVersion] = useState(0);
 
@@ -52,9 +55,12 @@ export function useResource<T>(loader: ResourceLoader<T>): Resource<T> {
         loader.writeCache(result);
         setData(result);
         setError(null);
+        setErrorStatus(null);
       })
       .catch((failure: Error) => {
-        if (current) setError(failure.message);
+        if (!current) return;
+        setError(failure.message);
+        setErrorStatus(failure instanceof ApiError ? failure.status : null);
       })
       .finally(() => {
         if (current) setLoading(false);
@@ -65,7 +71,7 @@ export function useResource<T>(loader: ResourceLoader<T>): Resource<T> {
   }, [loader, version]);
 
   const reload = useCallback(() => setVersion((value) => value + 1), []);
-  return { data, error, loading, reload };
+  return { data, error, errorStatus, loading, reload };
 }
 
 export type Action = {
@@ -187,7 +193,15 @@ export function usePagedNotifications(channelId: string | null): PagedNotificati
     [channelId],
   );
 
-  return { items, hasMore: nextBefore !== null, loading, error, refresh, loadMore, remove };
+  return {
+    items,
+    hasMore: nextBefore !== null,
+    loading,
+    error,
+    refresh,
+    loadMore,
+    remove,
+  };
 }
 
 export const ROUTES = ['notifications', 'channels', 'settings'] as const;
@@ -200,10 +214,20 @@ export const ROUTE_LABELS: Record<Route, string> = {
   settings: 'Settings',
 };
 
-function routeFromHash(hash: string): Route {
-  const name = hash.replace(/^#\/?/, '');
-  const parsed = routeSchema.safeParse(name);
-  return parsed.success ? parsed.data : 'notifications';
+export type AppLocation = { route: Route; notificationId: number | null };
+
+const notificationIdSchema = z.coerce.number().int().positive();
+
+// `#/notifications/<id>` opens one notification; anything unknown falls back to the list.
+function locationFromHash(hash: string): AppLocation {
+  const [name, id] = hash.replace(/^#\/?/, '').split('/');
+  const route = routeSchema.safeParse(name);
+  if (!route.success) return { route: 'notifications', notificationId: null };
+  const parsedId = notificationIdSchema.safeParse(id);
+  return {
+    route: route.data,
+    notificationId: route.data === 'notifications' && parsedId.success ? parsedId.data : null,
+  };
 }
 
 function subscribeToHash(onChange: () => void): () => void {
@@ -211,9 +235,9 @@ function subscribeToHash(onChange: () => void): () => void {
   return () => window.removeEventListener('hashchange', onChange);
 }
 
-export function useRoute(): Route {
+export function useRoute(): AppLocation {
   const hash = useSyncExternalStore(subscribeToHash, () => window.location.hash);
-  return routeFromHash(hash);
+  return locationFromHash(hash);
 }
 
 export function navigateToRoute(route: Route): void {
