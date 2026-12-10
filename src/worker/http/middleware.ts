@@ -1,4 +1,5 @@
 import type { Context, MiddlewareHandler } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { createMiddleware } from 'hono/factory';
 import { ensureSchema } from '../db/migrations.ts';
 import { createContainer } from '../container.ts';
@@ -8,6 +9,7 @@ import { readSessionToken } from './cookies.ts';
 import type { AppEnv, SendEnv } from './env.ts';
 
 const SAFE_METHODS: readonly string[] = ['GET', 'HEAD', 'OPTIONS'];
+const MAX_MESSAGE_BODY_BYTES = 32 * 1024;
 
 export const withContainer = createMiddleware<AppEnv>(async (c, next) => {
   await ensureSchema(c.env.DB);
@@ -69,3 +71,9 @@ export function limitPerKey(select: LimiterSelector): MiddlewareHandler<SendEnv>
     await next();
   });
 }
+
+// Caps the body of a request that sends a message, before it is parsed.
+export const limitMessageBody = bodyLimit({
+  maxSize: MAX_MESSAGE_BODY_BYTES,
+  onError: (c) => c.json({ error: 'Body too large' }, 413),
+});
