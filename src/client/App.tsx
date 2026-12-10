@@ -45,7 +45,8 @@ function Main({ onSignedOut }: { onSignedOut: () => void }) {
       {route === 'notifications' && <NotificationsTab notificationId={notificationId} />}
       {route === 'channels' && <ChannelsView />}
       {route === 'settings' && <SettingsView onSignedOut={onSignedOut} />}
-      <FloatingNav route={route} />
+      {/* Hidden on a notification, like a tab bar on a detail screen. */}
+      {notificationId === null && <FloatingNav route={route} />}
     </>
   );
 }
