@@ -2,16 +2,19 @@
 import { realpathSync, renameSync, writeFileSync, chmodSync } from 'node:fs';
 import { parseSendArgs, joinMessage } from './args.ts';
 import { failureDetail } from './api.ts';
-import { channelName, DEFAULT_CHANNEL, DEFAULT_URL, resolveKey, serverUrl } from './config.ts';
+import { channelName, DEFAULT_CHANNEL, resolveKey, serverUrl } from './config.ts';
+import { configure, ensureServerUrl } from './configure.ts';
 import { FatalError, UsageError } from './errors.ts';
 import { deleteKey, KeystoreError, setKey } from './keystore.ts';
 import { logs } from './logs.ts';
+import { promptSecret } from './prompt.ts';
 
 const USAGE = `Usage: pop <command> [options]
 
 Commands:
   send [-c CHANNEL] [-t TITLE] [-q] [MESSAGE...]   Send a notification
   logs [-c CHANNEL] [-n N|all] [-f]                Print recent messages; -f keeps following
+  config [url [URL]]                               Show or set the server URL
   login [CHANNEL]                                  Store the channel's API key in the system keystore (or a private file)
   logout [CHANNEL]                                 Remove the channel's stored API key
   update                                           Replace this CLI with the latest version
@@ -21,11 +24,12 @@ With no MESSAGE, or with "-", send reads the message from standard input.
 Environment:
   POP_KEY       API key; takes precedence over the keystore
   POP_CHANNEL   Default channel name (default "${DEFAULT_CHANNEL}")
-  POP_URL       Server URL (default ${DEFAULT_URL})
+  POP_URL       Server URL; overrides the one set with 'pop config url'
 
 Examples:
   pop send "build finished"
   make 2>&1 | tail -n 5 | pop send -t make
+  pop config url https://pop.example.com
   pop login deploys < keyfile
   pop send -c deploys "released v2"
   pop logs -c deploys -n 20 -f
@@ -43,34 +47,6 @@ async function readStdin(): Promise<string> {
   return data;
 }
 
-// Prompts on stderr without echoing the typed characters.
-async function promptSecret(prompt: string): Promise<string> {
-  process.stderr.write(prompt);
-  const stdin = process.stdin;
-  stdin.setRawMode(true);
-  stdin.resume();
-  stdin.setEncoding('utf8');
-  return new Promise((resolve, reject) => {
-    let buf = '';
-    const done = (err?: Error) => {
-      stdin.setRawMode(false);
-      stdin.pause();
-      stdin.off('data', onData);
-      process.stderr.write('\n');
-      err ? reject(err) : resolve(buf);
-    };
-    const onData = (chunk: string) => {
-      for (const ch of chunk) {
-        if (ch === '\r' || ch === '\n' || ch === '\u0004') return done();
-        if (ch === '\u0003') return done(new UsageError('interrupted'));
-        if (ch === '\u007f' || ch === '\b') buf = buf.slice(0, -1);
-        else buf += ch;
-      }
-    };
-    stdin.on('data', onData);
-  });
-}
-
 async function send(argv: string[]): Promise<void> {
   const args = parseSendArgs(argv);
   if (args.help) {
@@ -78,6 +54,7 @@ async function send(argv: string[]): Promise<void> {
     return;
   }
 
+  const base = serverUrl();
   const channel = channelName(args.channel);
   const key = resolveKey(channel);
 
@@ -89,7 +66,6 @@ async function send(argv: string[]): Promise<void> {
   const message = (fromStdin ? await readStdin() : joinMessage(args.message)).trim();
   if (!message) throw new UsageError('message is empty');
 
-  const base = serverUrl();
   const body: { message: string; title?: string } = { message };
   if (args.title) body.title = args.title;
 
@@ -116,6 +92,7 @@ async function send(argv: string[]): Promise<void> {
 
 async function login(argv: string[]): Promise<void> {
   const channel = channelName(argv[0]);
+  await ensureServerUrl();
   const raw = process.stdin.isTTY
     ? await promptSecret(`API key for channel '${channel}': `)
     : await readStdin();
@@ -152,6 +129,8 @@ async function main(): Promise<void> {
       return send(rest);
     case 'logs':
       return logs(rest);
+    case 'config':
+      return configure(rest);
     case 'login':
       return login(rest);
     case 'logout':

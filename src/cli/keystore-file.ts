@@ -1,11 +1,10 @@
 import { chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { KeystoreError, type KeyBackend } from './keystore-backend.ts';
+import { configDir } from './paths.ts';
 
 export function defaultKeyFile(env: NodeJS.ProcessEnv = process.env): string {
-  const base = env.XDG_CONFIG_HOME?.trim() || join(homedir(), '.config');
-  return join(base, 'pop', 'keys.json');
+  return join(configDir(env), 'keys.json');
 }
 
 export class FileBackend implements KeyBackend {
