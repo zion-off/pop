@@ -184,6 +184,13 @@ async function handle(method: string, url: URL, req: IncomingMessage, res: Serve
     return json(res, 200, { items, nextBefore });
   }
   const notificationMatch = /^\/notifications\/(\d+)$/.exec(path);
+  if (notificationMatch && method === 'GET') {
+    const notification = store.notifications.find(
+      (item) => item.id === Number(notificationMatch[1]),
+    );
+    if (notification === undefined) return json(res, 404, { error: 'Notification not found' });
+    return json(res, 200, { notification });
+  }
   if (notificationMatch) {
     store.notifications = store.notifications.filter(
       (item) => item.id !== Number(notificationMatch[1]),
