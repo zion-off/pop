@@ -127,5 +127,6 @@ export const sendBodySchema = z.object({
   title: z.string().trim().min(1).max(LIMITS.title).optional(),
   message: z.string().trim().min(1).max(LIMITS.message),
 });
+export type SendBody = z.infer<typeof sendBodySchema>;
 
 export const pushEndpointBodySchema = z.object({ endpoint: z.string().min(1) });

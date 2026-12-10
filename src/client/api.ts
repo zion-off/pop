@@ -10,8 +10,10 @@ import {
   notificationPageSchema,
   okSchema,
   passkeysResponseSchema,
+  sendResponseSchema,
   testPushResponseSchema,
   type PushSubscriptionInput,
+  type SendBody,
   type UpdateChannelBody,
 } from '../shared/schemas.ts';
 import {
@@ -93,6 +95,8 @@ export const api = {
   createKey: (channelId: string) =>
     call(createKeyResponseSchema, 'POST', `/channels/${channelId}/keys`),
   revokeKey: (id: string) => call(okSchema, 'DELETE', `/keys/${id}`),
+  sendMessage: (channelId: string, body: SendBody) =>
+    call(sendResponseSchema, 'POST', `/channels/${channelId}/messages`, body),
   clearChannel: (channelId: string) =>
     call(okSchema, 'DELETE', `/channels/${channelId}/notifications`),
 

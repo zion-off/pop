@@ -20,6 +20,7 @@ import {
 } from '@/components/liquid-glass/glass-dropdown-menu';
 import { Screen } from './Screen.tsx';
 import { ChannelPush } from './ChannelPush.tsx';
+import { ChannelSend } from './ChannelSend.tsx';
 import { KeyList, RevealedKeyPage, type RevealedKey } from './Keys.tsx';
 import { RetentionInput } from './RetentionInput.tsx';
 import { SwipeableRow } from './SwipeableRow.tsx';
@@ -211,6 +212,8 @@ function ChannelDetail({
         />
       }
     >
+      <ChannelSend key={channel.id} channel={channel} onSent={onChanged} />
+
       <KeyList channel={channel} onChanged={onChanged} onKeyIssued={onKeyIssued} />
 
       <GroupSection title="Retention">
