@@ -17,11 +17,16 @@ export function formatMessage(message: StoredNotification): string {
 // found by remembering recent ids rather than comparing against the newest one.
 export class MessagePrinter {
   private readonly write: (text: string) => void;
+  private readonly format: (message: StoredNotification) => string;
   private readonly seen = new Set<number>();
   private newest = 0;
 
-  constructor(write: (text: string) => void) {
+  constructor(
+    write: (text: string) => void,
+    format: (message: StoredNotification) => string = formatMessage,
+  ) {
     this.write = write;
+    this.format = format;
   }
 
   get watermark(): number {
@@ -30,7 +35,7 @@ export class MessagePrinter {
 
   print(message: StoredNotification): void {
     if (!this.remember(message.id)) return;
-    this.write(`${formatMessage(message)}\n`);
+    this.write(`${this.format(message)}\n`);
   }
 
   skip(message: StoredNotification): void {

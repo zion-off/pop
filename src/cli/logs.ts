@@ -2,10 +2,10 @@ import { PopApi } from './api.ts';
 import { parseLogsArgs } from './args.ts';
 import { channelName, resolveKey, serverUrl } from './config.ts';
 import { Follower } from './follow.ts';
-import { MessagePrinter } from './printer.ts';
+import { formatMessage, MessagePrinter } from './printer.ts';
 import { fetchTail } from './tail.ts';
 
-export const LOGS_USAGE = `Usage: pop logs [-c CHANNEL] [-n|--tail N|all] [-f]
+export const LOGS_USAGE = `Usage: pop logs [-c CHANNEL] [-n|--tail N|all] [-f] [--json]
 
 Print a channel's recent messages, oldest first.
 
@@ -13,6 +13,7 @@ Options:
   -c, --channel CHANNEL   Channel to read (default $POP_CHANNEL, else "default")
   -n, --tail N|all        Number of most recent messages to show (default 10)
   -f, --follow            Keep running and print new messages as they arrive
+      --json              Print one JSON object per line, with the fields the API returns
 `;
 
 function exitOnClosedPipe(error: NodeJS.ErrnoException): void {
@@ -28,7 +29,10 @@ export async function logs(argv: string[]): Promise<void> {
   }
   process.stdout.on('error', exitOnClosedPipe);
   const api = new PopApi(serverUrl(), resolveKey(channelName(args.channel)));
-  const printer = new MessagePrinter((text) => process.stdout.write(text));
+  const printer = new MessagePrinter(
+    (text) => process.stdout.write(text),
+    args.json ? (message) => JSON.stringify(message) : formatMessage,
+  );
 
   if (args.follow) return new Follower(api, printer, args.tail).run();
   for (const message of await fetchTail((query) => api.page(query), args.tail)) {

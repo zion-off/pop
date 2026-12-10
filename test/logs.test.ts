@@ -48,10 +48,15 @@ describe('parseLogsArgs', () => {
       channel: 'ci',
       tail: 25,
       follow: true,
+      json: false,
       help: false,
     });
     assert.equal(parseLogsArgs(['--tail', 'all']).tail, 'all');
     assert.equal(parseLogsArgs(['--tail', '0']).tail, 0);
+  });
+
+  it('reads --json', () => {
+    assert.equal(parseLogsArgs(['--json']).json, true);
   });
 
   it('rejects a tail that is not a number or all', () => {
@@ -124,6 +129,19 @@ describe('MessagePrinter', () => {
     printer.print(message(3));
     assert.equal(out.length, 3);
     assert.equal(printer.watermark, 3);
+  });
+
+  it('prints each message through the formatter it was given', () => {
+    const out: string[] = [];
+    const printer = new MessagePrinter(
+      (text) => out.push(text),
+      (m) => JSON.stringify(m),
+    );
+    const multiline = message(5, 'line one\nline two');
+    printer.print(multiline);
+    assert.equal(out.length, 1);
+    assert.equal(out[0]?.endsWith('\n'), true);
+    assert.deepEqual(JSON.parse(out[0] ?? ''), multiline);
   });
 
   it('records skipped messages without printing them', () => {

@@ -13,7 +13,7 @@ const USAGE = `Usage: pop <command> [options]
 
 Commands:
   send [-c CHANNEL] [-t TITLE] [-q] [MESSAGE...]   Send a notification
-  logs [-c CHANNEL] [-n N|all] [-f]                Print recent messages; -f keeps following
+  logs [-c CHANNEL] [-n N|all] [-f] [--json]       Print recent messages; -f keeps following
   config [url [URL]]                               Show or set the server URL
   login [CHANNEL]                                  Store the channel's API key in the system keystore (or a private file)
   logout [CHANNEL]                                 Remove the channel's stored API key
@@ -34,6 +34,9 @@ Examples:
   pop send -c deploys "released v2"
   pop logs -c deploys -n 20 -f
 `;
+
+const HELP_FLAGS = new Set(['-h', '--help']);
+const SIMPLE_COMMANDS = new Set(['login', 'logout', 'update']);
 
 function fail(msg: string, code = 1): never {
   process.stderr.write(`pop: ${msg}\n`);
@@ -91,6 +94,7 @@ async function send(argv: string[]): Promise<void> {
 }
 
 async function login(argv: string[]): Promise<void> {
+  if (argv.length > 1) throw new UsageError('usage: pop login [CHANNEL]');
   const channel = channelName(argv[0]);
   await ensureServerUrl();
   const raw = process.stdin.isTTY
@@ -102,11 +106,13 @@ async function login(argv: string[]): Promise<void> {
 }
 
 function logout(argv: string[]): void {
+  if (argv.length > 1) throw new UsageError('usage: pop logout [CHANNEL]');
   const channel = channelName(argv[0]);
   if (!deleteKey(channel)) throw new Error(`no stored key for channel '${channel}'`);
 }
 
-async function update(): Promise<void> {
+async function update(argv: string[]): Promise<void> {
+  if (argv.length > 0) throw new UsageError('usage: pop update');
   const self = realpathSync(process.argv[1]);
   if (self.endsWith('.ts')) throw new Error('running from source; update with git instead');
   const base = serverUrl();
@@ -124,6 +130,10 @@ async function update(): Promise<void> {
 
 async function main(): Promise<void> {
   const [cmd, ...rest] = process.argv.slice(2);
+  if (cmd !== undefined && SIMPLE_COMMANDS.has(cmd) && rest.some((arg) => HELP_FLAGS.has(arg))) {
+    process.stdout.write(USAGE);
+    return;
+  }
   switch (cmd) {
     case 'send':
       return send(rest);
@@ -136,7 +146,7 @@ async function main(): Promise<void> {
     case 'logout':
       return logout(rest);
     case 'update':
-      return update();
+      return update(rest);
     case '-h':
     case '--help':
     case 'help':

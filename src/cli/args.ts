@@ -39,6 +39,7 @@ export interface LogsArgs {
   channel?: string;
   tail: TailCount;
   follow: boolean;
+  json: boolean;
   help: boolean;
 }
 
@@ -59,6 +60,7 @@ export function parseLogsArgs(argv: string[]): LogsArgs {
       channel: { type: 'string', short: 'c' },
       tail: { type: 'string', short: 'n' },
       follow: { type: 'boolean', short: 'f' },
+      json: { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
     },
   });
@@ -66,6 +68,7 @@ export function parseLogsArgs(argv: string[]): LogsArgs {
     channel: values.channel,
     tail: parseTail(values.tail),
     follow: values.follow ?? false,
+    json: values.json ?? false,
     help: values.help ?? false,
   };
 }
