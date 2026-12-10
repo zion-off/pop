@@ -6,11 +6,14 @@
     "pop": "src/cli/pop.ts"
   },
   "packageManager": "pnpm@11.5.0",
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "dev": "vite",
     "dev:mock": "vite --config vite.mock.config.ts",
     "build": "vite build && vite build --config vite.sw.config.ts && pnpm build:cli",
-    "build:cli": "esbuild src/cli/pop.ts --bundle --platform=node --target=node18 --format=cjs --outfile=dist/client/pop",
+    "build:cli": "esbuild src/cli/pop.ts --bundle --platform=node --target=node24 --format=cjs --outfile=dist/client/pop",
     "keygen": "node scripts/keygen.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

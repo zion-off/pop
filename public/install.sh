@@ -15,8 +15,8 @@ die() {
   exit 1
 }
 
-command -v node >/dev/null 2>&1 || die "Node.js 18 or newer is required"
-[ "$(node -p 'process.versions.node.split(".")[0]')" -ge 18 ] || die "Node.js 18 or newer is required"
+command -v node >/dev/null 2>&1 || die "Node.js 24 or newer is required"
+[ "$(node -p 'process.versions.node.split(".")[0]')" -ge 24 ] || die "Node.js 24 or newer is required"
 command -v curl >/dev/null 2>&1 || die "curl is required"
 
 mkdir -p "$dir"

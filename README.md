@@ -32,7 +32,7 @@ There is also a CLI:
 curl -fsSL https://pop.zzzzion.com/install.sh | sh
 ```
 
-You need Node 18+ and curl. The script installs `pop` to `~/.local/bin` (set `POP_INSTALL_DIR` to change that) and adds the directory to your `PATH` in `.zshrc` or `.bashrc` if it isn't there already.
+You need Node 24+ and curl. The script installs `pop` to `~/.local/bin` (set `POP_INSTALL_DIR` to change that) and adds the directory to your `PATH` in `.zshrc` or `.bashrc` if it isn't there already.
 
 ```sh
 pop login deploys                      # asks for the channel's key, or reads it from stdin
