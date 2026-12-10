@@ -47,7 +47,7 @@ const APART = 1.25
 // Search's field glass: Button's glass with a frosted face that takes a quarter of the kit's
 // light, a hairline of dark on its very edge, vivid colour through it and Card's shadow. The same
 // values as OPTICS in glass-search.tsx, so a field and a search field side by side are one material.
-const OPTICS: GlassOptics = {
+export const FIELD_OPTICS: GlassOptics = {
   outlineColor: '#000000',
   outlineAlpha: 0.13,
   outlineWidth: 0.85,
@@ -64,7 +64,7 @@ const OPTICS: GlassOptics = {
 }
 
 // The look before the glass draws (first paint, and the permanent look without WebGL2).
-const fallback: Record<GlassMaterial, string> = {
+export const FIELD_FALLBACK: Record<GlassMaterial, string> = {
   // Text follows the glass's own tone once it draws, so it reads on any backdrop.
   clear:
     'border border-black/10 bg-white/70 text-neutral-900 shadow-sm backdrop-blur-md dark:border-white/15 dark:bg-neutral-900/70 dark:text-white data-[glass-tone=dark]:text-white data-[glass-tone=light]:text-neutral-900',
@@ -149,7 +149,7 @@ export function GlassInput({
   ...rest
 }: GlassInputProps) {
   const s = sizes[size]
-  const glass = useMemo<GlassOptics>(() => ({ ...OPTICS, ...optics, dark: { ...OPTICS.dark, ...optics?.dark } }), [optics])
+  const glass = useMemo<GlassOptics>(() => ({ ...FIELD_OPTICS, ...optics, dark: { ...FIELD_OPTICS.dark, ...optics?.dark } }), [optics])
   const [own] = useState(createInputController)
   const field = controller ?? own
   // Whether there is text: the value when it is yours, else what the field holds after each change
@@ -209,7 +209,7 @@ export function GlassInput({
       ref={host}
       data-glass-host=""
       style={{ height: s.h, paddingLeft: s.pad, paddingRight: s.pad }}
-      className={`group/glass relative inline-flex shrink-0 cursor-text items-center gap-2 rounded-full has-[input:disabled]:cursor-not-allowed has-[input:disabled]:opacity-40 ${s.text} ${s.icon} ${width} ${fallback[material]} ${className}`}
+      className={`group/glass relative inline-flex shrink-0 cursor-text items-center gap-2 rounded-full has-[input:disabled]:cursor-not-allowed has-[input:disabled]:opacity-40 ${s.text} ${s.icon} ${width} ${FIELD_FALLBACK[material]} ${className}`}
     >
       {/* The glass layer must be the host's first child. Still under the pointer, as a field is. */}
       <GlassLayer material={material} tint={tint} blur={blur} swell={false} droplet={clearable ? (out ? 'apart' : 'merged') : 'none'} optics={glass} />

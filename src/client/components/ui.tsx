@@ -2,6 +2,7 @@ import { useEffect, useState, type ComponentPropsWithoutRef, type ReactNode } fr
 import { CaretLeftIcon, EyeIcon, EyeSlashIcon, WarningIcon } from '@phosphor-icons/react';
 import { Field, FieldLabel } from '@ui-sdk/react/field';
 import { GlassInput, GlassInputError } from '@/components/liquid-glass/glass-input';
+import { GlassTextarea } from '@/components/liquid-glass/glass-textarea';
 import { GlassTabs } from '@/components/liquid-glass/glass-tabs';
 import { GlassButton } from '@/components/liquid-glass/glass-button';
 import { toast } from '@/components/liquid-glass/glass-toast';
@@ -109,6 +110,33 @@ export function FieldInput({
           {error}
         </GlassInputError>
       )}
+    </Field>
+  );
+}
+
+type FieldTextareaProps = Omit<
+  ComponentPropsWithoutRef<typeof GlassTextarea>,
+  'material' | 'className' | 'onValueChange'
+> & {
+  label?: string;
+  onValueChange: (value: string) => void;
+};
+
+// FieldInput's multi-line counterpart: tinted glass on the subtle surface, growing with its text.
+export function FieldTextarea({ label, onValueChange, ...rest }: FieldTextareaProps) {
+  return (
+    <Field className="grid gap-1.5">
+      {label !== undefined && (
+        <FieldLabel className="px-1 text-[13px] text-ink-secondary">{label}</FieldLabel>
+      )}
+      <GlassTextarea
+        material="tinted"
+        autoResize
+        onValueChange={onValueChange}
+        className="bg-surface-subtle text-ink"
+        textareaClassName="max-h-60"
+        {...rest}
+      />
     </Field>
   );
 }
