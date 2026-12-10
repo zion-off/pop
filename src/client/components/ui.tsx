@@ -387,7 +387,8 @@ export function ChannelListSkeleton({ compact = false }: { compact?: boolean }) 
 }
 
 type SubpageHeaderProps = {
-  title: string;
+  // null while the title is still loading: a skeleton bar takes its place.
+  title: string | null;
   backLabel: string;
   onBack: () => void;
   action?: ReactNode;
@@ -401,9 +402,16 @@ export function SubpageHeader({ title, backLabel, onBack, action }: SubpageHeade
           <CaretLeftIcon size={22} />
         </Button>
       </div>
-      <h2 className="min-w-0 truncate text-center text-[17px] leading-none font-semibold text-ink">
-        {title}
-      </h2>
+      {title === null ? (
+        <div className="flex h-[17px] items-center justify-center">
+          <h2 className="sr-only">Loading</h2>
+          <SkeletonBar width="6rem" height={13} />
+        </div>
+      ) : (
+        <h2 className="min-w-0 truncate text-center text-[17px] leading-none font-semibold text-ink">
+          {title}
+        </h2>
+      )}
       <div className="flex justify-end">{action}</div>
     </div>
   );
