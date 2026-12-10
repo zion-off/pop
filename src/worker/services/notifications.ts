@@ -17,6 +17,15 @@ import type { PushSender } from './push.ts';
 export type SendInput = { title: string | undefined; message: string };
 export type SendResult = { id: number; delivered: number };
 
+// Whether a message is pushed, and to whom: every device, or every device but one.
+type PushPolicy = { kind: 'skip'; reason: string } | { kind: 'send'; exceptEndpoint?: string };
+
+function pushPolicy(pushEnabled: boolean, exceptEndpoint?: string): PushPolicy {
+  return pushEnabled
+    ? { kind: 'send', exceptEndpoint }
+    : { kind: 'skip', reason: 'channel push is off' };
+}
+
 export interface ChannelDirectory {
   findRef(id: string): Promise<ChannelRef | null>;
 }
@@ -43,21 +52,24 @@ export class NotificationService {
   }
 
   async send(channel: AuthenticatedKey, input: SendInput): Promise<SendResult> {
-    return this.publish(channel, input, channel.pushEnabled ? null : 'channel push is off');
+    return this.publish(channel, input, pushPolicy(channel.pushEnabled));
   }
 
-  // The person writing in the app is the one a push would alert, so it never pushes.
-  async sendFromApp(channelId: string, input: SendInput): Promise<SendResult> {
+  // Pushes to every device but the sender's own, which is already showing the message.
+  async sendFromApp(
+    channelId: string,
+    input: SendInput,
+    senderEndpoint?: string,
+  ): Promise<SendResult> {
     const channel = await this.channels.findRef(channelId);
     if (channel === null) throw new HttpError(404, 'Channel not found');
-    return this.publish(channel, input, 'sent from the app');
+    return this.publish(channel, input, pushPolicy(channel.pushEnabled, senderEndpoint));
   }
 
-  // `skipPushReason` is null when the message should be pushed.
   private async publish(
     channel: ChannelRef,
     input: SendInput,
-    skipPushReason: string | null,
+    policy: PushPolicy,
   ): Promise<SendResult> {
     const title = input.title ?? channel.channelName;
     const createdAt = Date.now();
@@ -71,7 +83,7 @@ export class NotificationService {
     const [delivered] = await Promise.all([
       this.deliverPush(
         { title, message: input.message, channel: channel.channelName, notificationId: id },
-        skipPushReason,
+        policy,
       ),
       this.broadcaster.broadcast(channel.channelId, {
         id,
@@ -145,11 +157,11 @@ export class NotificationService {
     await this.notifications.clearChannel(channelId);
   }
 
-  private async deliverPush(payload: PushPayload, skipReason: string | null): Promise<number> {
-    if (skipReason !== null) {
-      console.log('push skipped', { channel: payload.channel, reason: skipReason });
+  private async deliverPush(payload: PushPayload, policy: PushPolicy): Promise<number> {
+    if (policy.kind === 'skip') {
+      console.log('push skipped', { channel: payload.channel, reason: policy.reason });
       return 0;
     }
-    return this.sender.send(payload);
+    return this.sender.send(payload, { except: policy.exceptEndpoint });
   }
 }

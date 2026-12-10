@@ -14,6 +14,12 @@ async function currentSubscription(): Promise<PushSubscription | null> {
   return (await registration?.pushManager.getSubscription()) ?? null;
 }
 
+// This device's push endpoint, which the server leaves out of a push for a message sent from here.
+export async function currentPushEndpoint(): Promise<string | undefined> {
+  if (!isSupported()) return undefined;
+  return (await currentSubscription())?.endpoint;
+}
+
 export async function readPushStatus(): Promise<PushStatus> {
   if (!isSupported()) return 'unsupported';
   if (Notification.permission === 'denied') return 'denied';

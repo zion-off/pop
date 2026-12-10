@@ -32,7 +32,14 @@ export type RetentionContext = {
 };
 
 const countSchema = z.object({ total: z.number().int() });
-const channelRefSchema = z.object({ channelId: z.string(), channelName: z.string() });
+const channelRefSchema = z.object({
+  channelId: z.string(),
+  channelName: z.string(),
+  pushEnabled: z
+    .number()
+    .int()
+    .transform((flag) => flag === 1),
+});
 export type ChannelRef = z.infer<typeof channelRefSchema>;
 
 const SELECT_WITH_COUNT = `
@@ -68,7 +75,9 @@ export class ChannelRepository {
   findRef(id: string): Promise<ChannelRef | null> {
     return queryFirst(
       this.db
-        .prepare('SELECT id AS channelId, name AS channelName FROM channels WHERE id = ?')
+        .prepare(
+          'SELECT id AS channelId, name AS channelName, push_enabled AS pushEnabled FROM channels WHERE id = ?',
+        )
         .bind(id),
       channelRefSchema,
     );

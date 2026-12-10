@@ -3,6 +3,7 @@ import { toast } from '@/components/liquid-glass/glass-toast';
 import { api } from '../api.ts';
 import { useAction } from '../hooks.ts';
 import { LIMITS } from '../../shared/limits.ts';
+import { currentPushEndpoint } from '../lib/push.ts';
 import {
   Button,
   ErrorBanner,
@@ -32,10 +33,11 @@ export function ChannelSend({ channelId, initialTitle = '', onSent }: Props) {
     if (body === '' || action.pending) return;
     const heading = title.trim();
     void action.run(async () => {
-      await api.sendMessage(channelId, {
-        title: heading === '' ? undefined : heading,
-        message: body,
-      });
+      await api.sendMessage(
+        channelId,
+        { title: heading === '' ? undefined : heading, message: body },
+        await currentPushEndpoint(),
+      );
       setTitle(initialTitle);
       setMessage('');
       toast.success('Message sent');

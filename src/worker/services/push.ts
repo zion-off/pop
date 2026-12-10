@@ -6,8 +6,10 @@ import type { StoredSubscription } from '../repositories/subscriptions.ts';
 const GONE_STATUSES: readonly number[] = [404, 410];
 const TTL_SECONDS = 24 * 60 * 60;
 
+export type PushOptions = { except?: string };
+
 export interface PushSender {
-  send(payload: PushPayload): Promise<number>;
+  send(payload: PushPayload, options?: PushOptions): Promise<number>;
 }
 
 export interface SubscriptionStore {
@@ -50,9 +52,11 @@ export class WebPushSender implements PushSender {
   }
 
   // Returns how many devices the push service accepted the message for.
-  async send(payload: PushPayload): Promise<number> {
+  async send(payload: PushPayload, { except }: PushOptions = {}): Promise<number> {
     const body = JSON.stringify(toPushPayload(payload));
-    const targets = await this.subscriptions.list();
+    const targets = (await this.subscriptions.list()).filter(
+      (target) => target.endpoint !== except,
+    );
     const outcomes = await Promise.all(targets.map((target) => this.deliver(target, body)));
     return outcomes.filter(Boolean).length;
   }

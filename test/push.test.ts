@@ -90,6 +90,21 @@ describe('WebPushSender', () => {
     assert.deepEqual(store.deleted, [gone.endpoint]);
   });
 
+  it('leaves the excluded endpoint out of the push', async () => {
+    const mine = createSubscription('https://push.example/mine');
+    const other = createSubscription('https://push.example/other');
+    const reached: string[] = [];
+    const transport: typeof fetch = async (input) => {
+      reached.push(String(input));
+      return new Response(null, { status: 201 });
+    };
+
+    const sender = new WebPushSender(new FakeStore([mine, other]), createVapid(), transport);
+
+    assert.equal(await sender.send(PAYLOAD, { except: mine.endpoint }), 1);
+    assert.deepEqual(reached, [other.endpoint]);
+  });
+
   it('keeps a subscription after a transient failure', async () => {
     const flaky = createSubscription('https://push.example/flaky');
     const store = new FakeStore([flaky]);

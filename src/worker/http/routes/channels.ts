@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { PUSH_ENDPOINT_HEADER } from '../../../shared/push.ts';
 import {
   createChannelBodySchema,
   sendBodySchema,
@@ -44,7 +45,7 @@ channelRoutes.delete('/:id/notifications', validate('param', stringIdParamSchema
   return c.json({ ok: true as const });
 });
 
-// Sends a message as the signed-in user. It reaches listeners but skips Web Push.
+// Sends a message as the signed-in user. Web Push reaches every device but the sender's.
 channelRoutes.post(
   '/:id/messages',
   limitMessageBody,
@@ -53,7 +54,11 @@ channelRoutes.post(
   async (c) => {
     const { title, message } = c.req.valid('json');
     return c.json(
-      await c.var.container.notifications.sendFromApp(c.req.valid('param').id, { title, message }),
+      await c.var.container.notifications.sendFromApp(
+        c.req.valid('param').id,
+        { title, message },
+        c.req.header(PUSH_ENDPOINT_HEADER),
+      ),
       201,
     );
   },

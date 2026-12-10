@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { PUSH_ENDPOINT_HEADER } from '../shared/push.ts';
 import {
   appConfigSchema,
   appStateSchema,
@@ -53,10 +54,11 @@ async function call<Schema extends z.ZodType>(
   method: Method,
   path: string,
   body?: object,
+  headers: Record<string, string> = {},
 ): Promise<z.output<Schema>> {
   const response = await fetch(`/api${path}`, {
     method,
-    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+    headers: body === undefined ? headers : { 'Content-Type': 'application/json', ...headers },
     body: body === undefined ? undefined : JSON.stringify(body),
   }).catch(() => {
     throw new ApiError(0, 'Network error. Check your connection.');
@@ -96,8 +98,14 @@ export const api = {
   createKey: (channelId: string) =>
     call(createKeyResponseSchema, 'POST', `/channels/${channelId}/keys`),
   revokeKey: (id: string) => call(okSchema, 'DELETE', `/keys/${id}`),
-  sendMessage: (channelId: string, body: SendBody) =>
-    call(sendResponseSchema, 'POST', `/channels/${channelId}/messages`, body),
+  sendMessage: (channelId: string, body: SendBody, senderEndpoint: string | undefined) =>
+    call(
+      sendResponseSchema,
+      'POST',
+      `/channels/${channelId}/messages`,
+      body,
+      senderEndpoint === undefined ? {} : { [PUSH_ENDPOINT_HEADER]: senderEndpoint },
+    ),
   clearChannel: (channelId: string) =>
     call(okSchema, 'DELETE', `/channels/${channelId}/notifications`),
 

@@ -28,3 +28,7 @@ export const swMessageSchema = z.discriminatedUnion('type', [
 ]);
 export type SwMessage = z.infer<typeof swMessageSchema>;
 export const NOTIFICATION_RECEIVED: SwMessage = { type: 'notification-received' };
+
+// Names the sending device's push endpoint on a message written in the app, so that device is
+// left out of the push.
+export const PUSH_ENDPOINT_HEADER = 'x-push-endpoint';

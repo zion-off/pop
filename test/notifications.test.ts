@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import type { PushPayload } from '../src/shared/push.ts';
 import type { StoredNotification } from '../src/shared/schemas.ts';
 import type { NewNotification } from '../src/worker/repositories/notifications.ts';
+import type { PushOptions } from '../src/worker/services/push.ts';
 import { NotificationService } from '../src/worker/services/notifications.ts';
 
 const STORED: StoredNotification = {
@@ -14,9 +15,10 @@ const STORED: StoredNotification = {
   createdAt: 1,
 };
 
-function setup({ channelGone = false } = {}) {
+function setup({ channelGone = false, channelPush = true } = {}) {
   const stored: NewNotification[] = [];
   const pushed: PushPayload[] = [];
+  const excluded: (string | undefined)[] = [];
   const broadcast: StoredNotification[] = [];
   const notifications = {
     insert: async (notification: NewNotification) => {
@@ -31,8 +33,9 @@ function setup({ channelGone = false } = {}) {
   };
   const settings = { getDefaultRetentionDays: async () => 30 };
   const sender = {
-    send: async (payload: PushPayload) => {
+    send: async (payload: PushPayload, options?: PushOptions) => {
       pushed.push(payload);
+      excluded.push(options?.except);
       return 3;
     },
   };
@@ -44,7 +47,7 @@ function setup({ channelGone = false } = {}) {
   };
   const channels = {
     findRef: async (id: string) =>
-      id === 'c1' ? { channelId: 'c1', channelName: 'deploys' } : null,
+      id === 'c1' ? { channelId: 'c1', channelName: 'deploys', pushEnabled: channelPush } : null,
   };
   const service = new NotificationService(
     notifications as never,
@@ -53,7 +56,7 @@ function setup({ channelGone = false } = {}) {
     broadcaster,
     channels,
   );
-  return { service, stored, pushed, broadcast };
+  return { service, stored, pushed, excluded, broadcast };
 }
 
 const channel = (pushEnabled: boolean) => ({
@@ -85,13 +88,25 @@ describe('NotificationService.send', () => {
     assert.equal(broadcast[0]?.title, 'Build');
   });
 
-  it('stores and broadcasts a message sent from the app without pushing', async () => {
-    const { service, stored, pushed, broadcast } = setup();
+  it('pushes a message sent from the app to every device but the sender', async () => {
+    const { service, stored, pushed, excluded, broadcast } = setup();
+    const result = await service.sendFromApp(
+      'c1',
+      { title: undefined, message: 'hi' },
+      'https://push.example/mine',
+    );
+    assert.deepEqual(result, { id: 42, delivered: 3 });
+    assert.equal(stored[0]?.title, 'deploys');
+    assert.equal(pushed.length, 1);
+    assert.deepEqual(excluded, ['https://push.example/mine']);
+    assert.equal(broadcast[0]?.message, 'hi');
+  });
+
+  it('does not push a message sent from the app when the channel push is off', async () => {
+    const { service, pushed } = setup({ channelPush: false });
     const result = await service.sendFromApp('c1', { title: undefined, message: 'hi' });
     assert.deepEqual(result, { id: 42, delivered: 0 });
-    assert.equal(stored[0]?.title, 'deploys');
     assert.deepEqual(pushed, []);
-    assert.equal(broadcast[0]?.message, 'hi');
   });
 
   it('rejects a message sent from the app to an unknown channel', async () => {
