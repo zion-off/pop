@@ -5,12 +5,13 @@ import type { StoredNotification } from '../src/shared/schemas.ts';
 import type { NewNotification } from '../src/worker/repositories/notifications.ts';
 import { NotificationService } from '../src/worker/services/notifications.ts';
 
-function setup() {
+function setup({ channelGone = false } = {}) {
   const stored: NewNotification[] = [];
   const pushed: PushPayload[] = [];
   const broadcast: StoredNotification[] = [];
   const notifications = {
     insert: async (notification: NewNotification) => {
+      if (channelGone) return null;
       stored.push(notification);
       return 42;
     },
@@ -56,5 +57,14 @@ describe('NotificationService.send', () => {
     assert.deepEqual(pushed, []);
     assert.equal(broadcast[0]?.id, 42);
     assert.equal(broadcast[0]?.title, 'Build');
+  });
+
+  it('rejects a send when the channel is deleted before the insert', async () => {
+    const { service, pushed, broadcast } = setup({ channelGone: true });
+    await assert.rejects(service.send(channel(true), { title: undefined, message: 'hi' }), {
+      status: 404,
+    });
+    assert.deepEqual(pushed, []);
+    assert.deepEqual(broadcast, []);
   });
 });

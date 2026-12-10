@@ -38,6 +38,7 @@ export class NotificationService {
       message: input.message,
       createdAt,
     });
+    if (id === null) throw new HttpError(404, 'Channel not found');
     const [delivered] = await Promise.all([
       this.deliverPush(channel, { title, message: input.message, channel: channel.channelName }),
       this.broadcaster.broadcast(channel.channelId, {

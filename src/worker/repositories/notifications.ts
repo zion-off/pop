@@ -28,23 +28,24 @@ export class NotificationRepository {
     this.db = db;
   }
 
-  async insert(notification: NewNotification): Promise<number> {
+  // Returns null when the channel no longer exists. The existence check is part of
+  // the insert, so a channel deleted mid-send can't slip in between.
+  async insert(notification: NewNotification): Promise<number | null> {
     const row = await queryFirst(
       this.db
         .prepare(
           `INSERT INTO notifications (channel_id, title, message, created_at)
-           VALUES (?, ?, ?, ?) RETURNING id`,
+           SELECT id, ?, ?, ? FROM channels WHERE id = ? RETURNING id`,
         )
         .bind(
-          notification.channelId,
           notification.title,
           notification.message,
           notification.createdAt,
+          notification.channelId,
         ),
       insertedSchema,
     );
-    if (row === null) throw new Error('Notification insert returned no row');
-    return row.id;
+    return row?.id ?? null;
   }
 
   // Rows come newest first, or oldest first when paging forward with `after`.
