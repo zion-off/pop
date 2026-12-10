@@ -239,8 +239,10 @@ export function useRoute(): AppLocation {
   return locationFromHash(hash);
 }
 
+// Tabs are peers, so switching replaces the history entry: the back gesture never moves
+// between them.
 export function navigateToRoute(route: Route): void {
-  window.location.hash = `#/${route}`;
+  window.location.replace(`#/${route}`);
 }
 
 export function navigateToNotification(id: number): void {
