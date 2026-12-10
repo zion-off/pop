@@ -139,7 +139,7 @@ export function Screen({ header, onRefresh, refreshBusy = false, gap = 5, childr
     <div className="fixed inset-0 flex flex-col bg-surface">
       {header !== undefined && (
         <header className="shrink-0 bg-surface pt-[env(safe-area-inset-top)]">
-          <div className="mx-auto max-w-lg px-4 py-2">{header}</div>
+          <div className="px-4 py-2">{header}</div>
         </header>
       )}
       <div className="relative min-h-0 flex-1">
@@ -171,7 +171,7 @@ export function Screen({ header, onRefresh, refreshBusy = false, gap = 5, childr
             }}
           >
             <main
-              className={`mx-auto grid max-w-lg grid-cols-[minmax(0,1fr)] ${GAP_CLASSES[gap]} px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] ${header === undefined ? 'pt-[calc(0.5rem+env(safe-area-inset-top))]' : 'pt-4'}`}
+              className={`grid grid-cols-[minmax(0,1fr)] ${GAP_CLASSES[gap]} px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] ${header === undefined ? 'pt-[calc(0.5rem+env(safe-area-inset-top))]' : 'pt-4'}`}
             >
               {children}
             </main>

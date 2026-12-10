@@ -63,7 +63,7 @@ export function App() {
   if (needsHomeScreenInstall()) return <InstallPrompt />;
   if (state.error !== null && state.data === null) {
     return (
-      <main className="mx-auto max-w-lg px-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-10">
+      <main className="px-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-10">
         <LoadFailure error={state.error} onRetry={reload} />
       </main>
     );
