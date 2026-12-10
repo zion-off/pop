@@ -42,6 +42,8 @@ app.onError((error, c) => {
   return c.json({ error: 'Internal error' }, 500);
 });
 
+export { ChannelHub } from './hub/channelHub.ts';
+
 export default {
   fetch: app.fetch,
 

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { ChannelHub } from './hub/channelHub.ts';
 
 export const configSchema = z.object({
   SETUP_TOKEN: z.string().default(''),
@@ -13,6 +14,7 @@ export type Config = z.infer<typeof configSchema>;
 
 export type Bindings = z.input<typeof configSchema> & {
   DB: D1Database;
+  HUB: DurableObjectNamespace<ChannelHub>;
   RL_SEND: RateLimit;
   RL_AUTH: RateLimit;
   RL_READ: RateLimit;

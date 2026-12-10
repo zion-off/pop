@@ -4,6 +4,7 @@ import { HttpError } from '../errors.ts';
 import type { AuthenticatedKey } from '../repositories/apiKeys.ts';
 import type { NotificationQuery, NotificationRepository } from '../repositories/notifications.ts';
 import type { SettingsRepository } from '../repositories/settings.ts';
+import type { MessageBroadcaster } from './hub.ts';
 import type { PushSender } from './push.ts';
 
 export type SendInput = { title: string | undefined; message: string };
@@ -13,30 +14,40 @@ export class NotificationService {
   private readonly notifications: NotificationRepository;
   private readonly settings: SettingsRepository;
   private readonly sender: PushSender;
+  private readonly broadcaster: MessageBroadcaster;
 
   constructor(
     notifications: NotificationRepository,
     settings: SettingsRepository,
     sender: PushSender,
+    broadcaster: MessageBroadcaster,
   ) {
     this.notifications = notifications;
     this.settings = settings;
     this.sender = sender;
+    this.broadcaster = broadcaster;
   }
 
   async send(channel: AuthenticatedKey, input: SendInput): Promise<SendResult> {
     const title = input.title ?? channel.channelName;
+    const createdAt = Date.now();
     const id = await this.notifications.insert({
       channelId: channel.channelId,
       title,
       message: input.message,
-      createdAt: Date.now(),
+      createdAt,
     });
-    const delivered = await this.sender.send({
-      title,
-      message: input.message,
-      channel: channel.channelName,
-    });
+    const [delivered] = await Promise.all([
+      this.sender.send({ title, message: input.message, channel: channel.channelName }),
+      this.broadcaster.broadcast(channel.channelId, {
+        id,
+        channelId: channel.channelId,
+        channelName: channel.channelName,
+        title,
+        message: input.message,
+        createdAt,
+      }),
+    ]);
     return { id, delivered };
   }
 

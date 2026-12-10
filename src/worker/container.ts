@@ -12,6 +12,7 @@ import { SubscriptionRepository } from './repositories/subscriptions.ts';
 import { ApiKeyService } from './services/apiKeys.ts';
 import { AuthService } from './services/auth.ts';
 import { ChannelService } from './services/channels.ts';
+import { ChannelHubClient, type ListenerGateway } from './services/hub.ts';
 import { NotificationService } from './services/notifications.ts';
 import { WebPushSender, type PushSender } from './services/push.ts';
 import { RetentionService } from './services/retention.ts';
@@ -26,6 +27,7 @@ export type Container = {
   apiKeys: ApiKeyService;
   channels: ChannelService;
   notifications: NotificationService;
+  listeners: ListenerGateway;
   pushSender: PushSender;
   retention: RetentionService;
   settings: SettingsRepository;
@@ -51,6 +53,7 @@ export function createContainer(env: Bindings): Container {
     privateKey: config.VAPID_PRIVATE_KEY,
   };
   const pushSender = new WebPushSender(subscriptions, vapid);
+  const hub = new ChannelHubClient(env.HUB);
 
   const sessions = new SessionService(sessionRepository);
   const webauthn = new WebAuthnService(config, credentials, challenges);
@@ -61,11 +64,12 @@ export function createContainer(env: Bindings): Container {
     sessions,
     apiKeys,
     pushSender,
+    listeners: hub,
     settings,
     subscriptions,
     auth: new AuthService(webauthn, new SetupGate(config.SETUP_TOKEN), sessions, credentials),
     channels: new ChannelService(channelRepository, apiKeys, settings),
-    notifications: new NotificationService(notificationRepository, settings, pushSender),
+    notifications: new NotificationService(notificationRepository, settings, pushSender, hub),
     retention: new RetentionService(
       notificationRepository,
       settings,

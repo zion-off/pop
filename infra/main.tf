@@ -73,6 +73,7 @@ resource "cloudflare_workers_script" "pop" {
     { name = "RL_SEND", type = "ratelimit", namespace_id = "6701", simple = { limit = 30, period = 60 } },
     { name = "RL_AUTH", type = "ratelimit", namespace_id = "6702", simple = { limit = 10, period = 60 } },
     { name = "RL_READ", type = "ratelimit", namespace_id = "6703", simple = { limit = 120, period = 60 } },
+    { name = "HUB", type = "durable_object_namespace", class_name = "ChannelHub" },
     { name = "RP_ID", type = "plain_text", text = local.hostname },
     { name = "RP_NAME", type = "plain_text", text = "pop" },
     { name = "ORIGIN", type = "plain_text", text = "https://${local.hostname}" },
@@ -81,6 +82,11 @@ resource "cloudflare_workers_script" "pop" {
     { name = "VAPID_PRIVATE_KEY", type = "secret_text", text = var.vapid_private_key },
     { name = "SETUP_TOKEN", type = "secret_text", text = var.setup_token },
   ]
+
+  migrations = {
+    new_tag            = "v1"
+    new_sqlite_classes = ["ChannelHub"]
+  }
 
   # Cloudflare's defaults, spelled out so plans stay empty.
   observability = {
