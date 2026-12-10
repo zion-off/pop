@@ -72,6 +72,7 @@ resource "cloudflare_workers_script" "pop" {
     # Namespace IDs are chosen by us and only need to be unique in the account.
     { name = "RL_SEND", type = "ratelimit", namespace_id = "6701", simple = { limit = 30, period = 60 } },
     { name = "RL_AUTH", type = "ratelimit", namespace_id = "6702", simple = { limit = 10, period = 60 } },
+    { name = "RL_READ", type = "ratelimit", namespace_id = "6703", simple = { limit = 120, period = 60 } },
     { name = "RP_ID", type = "plain_text", text = local.hostname },
     { name = "RP_NAME", type = "plain_text", text = "pop" },
     { name = "ORIGIN", type = "plain_text", text = "https://${local.hostname}" },

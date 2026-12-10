@@ -1,8 +1,8 @@
 import { LIMITS } from '../../shared/limits.ts';
-import type { NotificationPage } from '../../shared/schemas.ts';
+import type { MessagePage, MessageQuery, NotificationPage } from '../../shared/schemas.ts';
 import { HttpError } from '../errors.ts';
 import type { AuthenticatedKey } from '../repositories/apiKeys.ts';
-import type { NotificationRepository } from '../repositories/notifications.ts';
+import type { NotificationQuery, NotificationRepository } from '../repositories/notifications.ts';
 import type { SettingsRepository } from '../repositories/settings.ts';
 import type { PushSender } from './push.ts';
 
@@ -41,19 +41,45 @@ export class NotificationService {
   }
 
   async page(channelId: string | null, before: number | null): Promise<NotificationPage> {
-    const rows = await this.notifications.page({
+    const { items, next } = await this.window({
       channelId,
       before,
+      after: null,
       limit: LIMITS.pageSize,
+    });
+    return { items, nextBefore: next };
+  }
+
+  // Newest first when paging back with `before` (or from the latest message),
+  // oldest first when paging forward with `after`. `next` continues in the same
+  // direction and is null on the last page.
+  async messages(channel: AuthenticatedKey, query: MessageQuery): Promise<MessagePage> {
+    const page = await this.window({
+      channelId: channel.channelId,
+      before: query.before ?? null,
+      after: query.after ?? null,
+      limit: query.limit,
+    });
+    console.log('messages read', {
+      channel: channel.channelName,
+      keyId: channel.keyId,
+      direction: query.after === undefined ? 'before' : 'after',
+      returned: page.items.length,
+    });
+    return page;
+  }
+
+  private async window(
+    query: Pick<NotificationQuery, 'channelId' | 'before' | 'after' | 'limit'>,
+  ): Promise<MessagePage> {
+    const rows = await this.notifications.page({
+      ...query,
       now: Date.now(),
       defaultRetentionDays: await this.settings.getDefaultRetentionDays(),
     });
-    const items = rows.slice(0, LIMITS.pageSize);
+    const items = rows.slice(0, query.limit);
     const last = items.at(-1);
-    return {
-      items,
-      nextBefore: rows.length > LIMITS.pageSize && last !== undefined ? last.id : null,
-    };
+    return { items, next: rows.length > query.limit && last !== undefined ? last.id : null };
   }
 
   async remove(id: number): Promise<void> {

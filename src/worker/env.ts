@@ -15,4 +15,5 @@ export type Bindings = z.input<typeof configSchema> & {
   DB: D1Database;
   RL_SEND: RateLimit;
   RL_AUTH: RateLimit;
+  RL_READ: RateLimit;
 };

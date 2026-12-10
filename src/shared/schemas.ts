@@ -50,6 +50,23 @@ export const notificationPageSchema = z.object({
 });
 export type NotificationPage = z.infer<typeof notificationPageSchema>;
 
+export const messageQuerySchema = z
+  .object({
+    before: z.coerce.number().int().positive().optional(),
+    after: z.coerce.number().int().nonnegative().optional(),
+    limit: z.coerce.number().int().min(1).max(LIMITS.maxMessagePage).default(LIMITS.pageSize),
+  })
+  .refine((query) => query.before === undefined || query.after === undefined, {
+    message: 'before and after cannot be combined',
+  });
+export type MessageQuery = z.infer<typeof messageQuerySchema>;
+
+export const messagePageSchema = z.object({
+  items: z.array(storedNotificationSchema),
+  next: z.number().int().nullable(),
+});
+export type MessagePage = z.infer<typeof messagePageSchema>;
+
 export const passkeySchema = z.object({
   id: z.string(),
   createdAt: timestampSchema,

@@ -6,6 +6,7 @@ export const LIMITS = {
   maxChannels: 50,
   maxActiveKeysPerChannel: 10,
   pageSize: 30,
+  maxMessagePage: 100,
   pushTitle: 100,
   pushMessage: 700,
 } as const;

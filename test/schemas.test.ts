@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import { LIMITS } from '../src/shared/limits.ts';
 import {
   createChannelBodySchema,
+  messageQuerySchema,
   retentionDaysSchema,
   sendBodySchema,
   updateChannelBodySchema,
@@ -19,6 +20,26 @@ describe('retention days', () => {
     assert.equal(retentionDaysSchema.safeParse(0).success, false);
     assert.equal(retentionDaysSchema.safeParse(1.5).success, false);
     assert.equal(retentionDaysSchema.safeParse(LIMITS.maxRetentionDays + 1).success, false);
+  });
+});
+
+describe('message query', () => {
+  it('defaults to one page and coerces cursors from the query string', () => {
+    assert.deepEqual(messageQuerySchema.parse({}), { limit: LIMITS.pageSize });
+    assert.deepEqual(messageQuerySchema.parse({ before: '7', limit: '5' }), {
+      before: 7,
+      limit: 5,
+    });
+    assert.equal(messageQuerySchema.parse({ after: '0' }).after, 0);
+  });
+
+  it('rejects both cursors together and out-of-range limits', () => {
+    assert.equal(messageQuerySchema.safeParse({ before: '2', after: '1' }).success, false);
+    assert.equal(messageQuerySchema.safeParse({ limit: '0' }).success, false);
+    assert.equal(
+      messageQuerySchema.safeParse({ limit: String(LIMITS.maxMessagePage + 1) }).success,
+      false,
+    );
   });
 });
 

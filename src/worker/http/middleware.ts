@@ -56,14 +56,16 @@ export const requireApiKey = createMiddleware<SendEnv>(async (c, next) => {
   const apiKey = await c.var.container.apiKeys.authenticate(c.req.header('Authorization'));
   if (apiKey === null) {
     // Failed attempts count against the caller's address, which blunts guessing.
-    await enforceLimit(c.env.RL_AUTH, `send:${clientIp(c)}`);
+    await enforceLimit(c.env.RL_AUTH, `apiKey:${clientIp(c)}`);
     throw new HttpError(401, 'Invalid API key');
   }
   c.set('apiKey', apiKey);
   await next();
 });
 
-export const limitPerKey = createMiddleware<SendEnv>(async (c, next) => {
-  await enforceLimit(c.env.RL_SEND, c.var.apiKey.keyId);
-  await next();
-});
+export function limitPerKey(select: LimiterSelector): MiddlewareHandler<SendEnv> {
+  return createMiddleware<SendEnv>(async (c, next) => {
+    await enforceLimit(select(c.env), c.var.apiKey.keyId);
+    await next();
+  });
+}

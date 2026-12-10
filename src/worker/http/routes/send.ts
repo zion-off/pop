@@ -12,7 +12,7 @@ export const sendRoutes = new Hono<SendEnv>();
 sendRoutes.post(
   '/',
   requireApiKey,
-  limitPerKey,
+  limitPerKey((env) => env.RL_SEND),
   bodyLimit({ maxSize: MAX_BODY_BYTES, onError: (c) => c.json({ error: 'Body too large' }, 413) }),
   validate('json', sendBodySchema),
   async (c) => {

@@ -7,6 +7,7 @@ import type { AppEnv } from './http/env.ts';
 import { requireSameOrigin, requireSession, withContainer } from './http/middleware.ts';
 import { authRoutes } from './http/routes/auth.ts';
 import { channelRoutes, keyRoutes } from './http/routes/channels.ts';
+import { messageRoutes } from './http/routes/messages.ts';
 import { notificationRoutes } from './http/routes/notifications.ts';
 import { passkeyRoutes } from './http/routes/passkeys.ts';
 import { pushRoutes } from './http/routes/push.ts';
@@ -17,9 +18,10 @@ const app = new Hono<AppEnv>();
 
 app.use('/api/*', withContainer);
 
-// The send endpoint authenticates with an API key, not the session cookie, so it
-// sits before the same-origin check.
+// The send and messages endpoints authenticate with an API key, not the session
+// cookie, so they sit before the same-origin check.
 app.route('/api/send', sendRoutes);
+app.route('/api/messages', messageRoutes);
 
 app.use('/api/*', requireSameOrigin);
 app.route('/api/auth', authRoutes);

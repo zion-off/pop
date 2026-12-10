@@ -13,6 +13,7 @@ export type NewNotification = {
 export type NotificationQuery = {
   channelId: string | null;
   before: number | null;
+  after: number | null;
   limit: number;
   now: number;
   defaultRetentionDays: number;
@@ -46,8 +47,11 @@ export class NotificationRepository {
     return row.id;
   }
 
-  // Fetches one row beyond the limit so the caller can tell if there is more.
+  // Rows come newest first, or oldest first when paging forward with `after`.
+  // Expired rows are never returned. Fetches one row beyond the limit so the
+  // caller can tell if there is more.
   page(query: NotificationQuery): Promise<StoredNotification[]> {
+    const order = query.after === null ? 'DESC' : 'ASC';
     return queryAll(
       this.db
         .prepare(
@@ -56,12 +60,14 @@ export class NotificationRepository {
            FROM notifications n JOIN channels c ON c.id = n.channel_id
            WHERE (?1 IS NULL OR n.channel_id = ?1)
              AND (?2 IS NULL OR n.id < ?2)
-             AND ${notExpired('?3', '?4')}
-           ORDER BY n.id DESC LIMIT ?5`,
+             AND (?3 IS NULL OR n.id > ?3)
+             AND ${notExpired('?4', '?5')}
+           ORDER BY n.id ${order} LIMIT ?6`,
         )
         .bind(
           query.channelId,
           query.before,
+          query.after,
           query.now,
           query.defaultRetentionDays,
           query.limit + 1,
