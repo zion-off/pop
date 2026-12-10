@@ -39,41 +39,35 @@ export function ChannelSend({ channelId, initialTitle = '', onSent }: Props) {
   };
 
   return (
-    <div className="grid gap-1.5">
-      <GroupSection title="Send a message">
-        <form onSubmit={submit} className="grid gap-3 py-3">
-          <FieldInput
-            aria-label="Title"
-            placeholder="Title"
-            value={title}
-            maxLength={LIMITS.title}
-            onValueChange={setTitle}
-          />
-          {/* Enter adds a line; Cmd or Ctrl + Enter submits the form. */}
-          <FieldTextarea
-            aria-label="Message"
-            placeholder="Message"
-            value={message}
-            maxLength={LIMITS.message}
-            onValueChange={setMessage}
-            submitShortcut="mod+enter"
-          />
-          <Button
-            type="submit"
-            variant="primary"
-            loading={action.pending}
-            disabled={body === ''}
-            className="justify-self-end"
-          >
-            Send
-          </Button>
-          <ErrorBanner message={action.error} />
-        </form>
-      </GroupSection>
-      <p className="text-[12px] text-ink-secondary">
-        Saved to the channel and sent to anyone following it. Messages sent from here never trigger
-        a push alert.
-      </p>
-    </div>
+    <GroupSection title="Send a message">
+      <form onSubmit={submit} className="grid gap-3 py-3">
+        <FieldInput
+          aria-label="Title"
+          placeholder="Title"
+          value={title}
+          maxLength={LIMITS.title}
+          onValueChange={setTitle}
+        />
+        {/* Enter adds a line; Cmd or Ctrl + Enter submits the form. */}
+        <FieldTextarea
+          aria-label="Message"
+          placeholder="Message"
+          value={message}
+          maxLength={LIMITS.message}
+          onValueChange={setMessage}
+          submitShortcut="mod+enter"
+        />
+        <Button
+          type="submit"
+          variant="primary"
+          loading={action.pending}
+          disabled={body === ''}
+          className="justify-self-end"
+        >
+          Send
+        </Button>
+        <ErrorBanner message={action.error} />
+      </form>
+    </GroupSection>
   );
 }
