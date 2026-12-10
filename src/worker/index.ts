@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { ensureSchema } from './db/migrations.ts';
-import { createContainer } from './container.ts';
+import { createRetentionService } from './container.ts';
 import type { Bindings } from './env.ts';
 import { HttpError } from './errors.ts';
 import type { AppEnv } from './http/env.ts';
@@ -49,7 +49,12 @@ export default {
 
   async scheduled(_controller: ScheduledController, env: Bindings, ctx: ExecutionContext) {
     ctx.waitUntil(
-      ensureSchema(env.DB).then(() => createContainer(env).retention.purgeExpired(Date.now())),
+      ensureSchema(env.DB)
+        .then(() => createRetentionService(env.DB).purgeExpired(Date.now()))
+        .catch((error: Error) => {
+          console.error('retention purge failed', error.message);
+          throw error;
+        }),
     );
   },
 } satisfies ExportedHandler<Bindings>;

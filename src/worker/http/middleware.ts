@@ -11,7 +11,7 @@ const SAFE_METHODS: readonly string[] = ['GET', 'HEAD', 'OPTIONS'];
 
 export const withContainer = createMiddleware<AppEnv>(async (c, next) => {
   await ensureSchema(c.env.DB);
-  c.set('container', createContainer(c.env));
+  c.set('container', createContainer(c.env, c.req.url));
   await next();
 });
 
