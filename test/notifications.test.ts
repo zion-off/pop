@@ -5,6 +5,15 @@ import type { StoredNotification } from '../src/shared/schemas.ts';
 import type { NewNotification } from '../src/worker/repositories/notifications.ts';
 import { NotificationService } from '../src/worker/services/notifications.ts';
 
+const STORED: StoredNotification = {
+  id: 7,
+  channelId: 'c1',
+  channelName: 'deploys',
+  title: 'Build',
+  message: 'done',
+  createdAt: 1,
+};
+
 function setup({ channelGone = false } = {}) {
   const stored: NewNotification[] = [];
   const pushed: PushPayload[] = [];
@@ -15,7 +24,12 @@ function setup({ channelGone = false } = {}) {
       stored.push(notification);
       return 42;
     },
+    find: async (id: number, _now: number, defaultRetentionDays: number) => {
+      assert.equal(defaultRetentionDays, 30);
+      return id === STORED.id ? STORED : null;
+    },
   };
+  const settings = { getDefaultRetentionDays: async () => 30 };
   const sender = {
     send: async (payload: PushPayload) => {
       pushed.push(payload);
@@ -34,7 +48,7 @@ function setup({ channelGone = false } = {}) {
   };
   const service = new NotificationService(
     notifications as never,
-    {} as never,
+    settings as never,
     sender,
     broadcaster,
     channels,
@@ -93,5 +107,17 @@ describe('NotificationService.send', () => {
     });
     assert.deepEqual(pushed, []);
     assert.deepEqual(broadcast, []);
+  });
+});
+
+describe('NotificationService.get', () => {
+  it('returns a stored notification', async () => {
+    const { service } = setup();
+    assert.deepEqual(await service.get(7), STORED);
+  });
+
+  it('rejects a notification that is gone or expired', async () => {
+    const { service } = setup();
+    await assert.rejects(service.get(8), { status: 404 });
   });
 });

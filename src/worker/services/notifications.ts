@@ -1,5 +1,10 @@
 import { LIMITS } from '../../shared/limits.ts';
-import type { MessagePage, MessageQuery, NotificationPage } from '../../shared/schemas.ts';
+import type {
+  MessagePage,
+  MessageQuery,
+  NotificationPage,
+  StoredNotification,
+} from '../../shared/schemas.ts';
 import { HttpError } from '../errors.ts';
 import type { AuthenticatedKey } from '../repositories/apiKeys.ts';
 import type { ChannelRef } from '../repositories/channels.ts';
@@ -120,6 +125,16 @@ export class NotificationService {
     const items = rows.slice(0, query.limit);
     const last = items.at(-1);
     return { items, next: rows.length > query.limit && last !== undefined ? last.id : null };
+  }
+
+  async get(id: number): Promise<StoredNotification> {
+    const notification = await this.notifications.find(
+      id,
+      Date.now(),
+      await this.settings.getDefaultRetentionDays(),
+    );
+    if (notification === null) throw new HttpError(404, 'Notification not found');
+    return notification;
   }
 
   async remove(id: number): Promise<void> {

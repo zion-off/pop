@@ -17,6 +17,11 @@ notificationRoutes.get('/', validate('query', listQuerySchema), async (c) => {
   return c.json(await c.var.container.notifications.page(channel ?? null, before ?? null));
 });
 
+notificationRoutes.get('/:id', validate('param', idParamSchema), async (c) => {
+  const notification = await c.var.container.notifications.get(c.req.valid('param').id);
+  return c.json({ notification });
+});
+
 notificationRoutes.delete('/:id', validate('param', idParamSchema), async (c) => {
   await c.var.container.notifications.remove(c.req.valid('param').id);
   return c.json({ ok: true as const });

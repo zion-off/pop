@@ -45,6 +45,8 @@ export const storedNotificationSchema = z.object({
 });
 export type StoredNotification = z.infer<typeof storedNotificationSchema>;
 
+export const notificationResponseSchema = z.object({ notification: storedNotificationSchema });
+
 export const notificationPageSchema = z.object({
   items: z.array(storedNotificationSchema),
   nextBefore: z.number().int().nullable(),

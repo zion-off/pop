@@ -21,6 +21,11 @@ export type NotificationQuery = {
 
 const insertedSchema = z.object({ id: z.number().int() });
 
+// Rows shaped as StoredNotification. Callers add the WHERE clause.
+const SELECT_STORED = `SELECT n.id, n.channel_id AS channelId, c.name AS channelName, n.title,
+    n.message, n.created_at AS createdAt
+  FROM notifications n JOIN channels c ON c.id = n.channel_id`;
+
 export class NotificationRepository {
   private readonly db: D1Database;
 
@@ -56,9 +61,7 @@ export class NotificationRepository {
     return queryAll(
       this.db
         .prepare(
-          `SELECT n.id, n.channel_id AS channelId, c.name AS channelName, n.title, n.message,
-             n.created_at AS createdAt
-           FROM notifications n JOIN channels c ON c.id = n.channel_id
+          `${SELECT_STORED}
            WHERE (?1 IS NULL OR n.channel_id = ?1)
              AND (?2 IS NULL OR n.id < ?2)
              AND (?3 IS NULL OR n.id > ?3)
@@ -73,6 +76,19 @@ export class NotificationRepository {
           query.defaultRetentionDays,
           query.limit + 1,
         ),
+      storedNotificationSchema,
+    );
+  }
+
+  // Returns null when the notification does not exist or has expired.
+  find(id: number, now: number, defaultRetentionDays: number): Promise<StoredNotification | null> {
+    return queryFirst(
+      this.db
+        .prepare(
+          `${SELECT_STORED}
+           WHERE n.id = ?1 AND ${notExpired('?2', '?3')}`,
+        )
+        .bind(id, now, defaultRetentionDays),
       storedNotificationSchema,
     );
   }
