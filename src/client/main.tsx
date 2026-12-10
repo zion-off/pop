@@ -3,10 +3,13 @@ import { createRoot } from 'react-dom/client';
 import { IconContext } from '@phosphor-icons/react';
 import { GlassToaster } from '@/components/liquid-glass/glass-toast';
 import { App } from './App.tsx';
+import { navigateToNotification } from './hooks.ts';
+import { listenForNotificationTaps } from './lib/push.ts';
 import { initColorMode } from './lib/theme.ts';
 import './styles.css';
 
 initColorMode();
+listenForNotificationTaps(navigateToNotification);
 
 // The service worker is bundled at build time, so it only exists in production builds.
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {

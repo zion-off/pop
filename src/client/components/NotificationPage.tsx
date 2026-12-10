@@ -84,7 +84,7 @@ function NotificationContent({ resource, notification, onBack }: ContentProps) {
   return <NotificationSkeleton />;
 }
 
-// One notification, with a form to reply in its channel.
+// One notification, opened by tapping it on the lock screen, with a form to reply in its channel.
 export function NotificationPage({ id }: { id: number }) {
   const loader = useMemo(() => createResourceLoader(() => api.notification(id)), [id]);
   const resource = useResource(loader);

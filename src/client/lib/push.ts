@@ -1,4 +1,5 @@
 import { base64URLStringToBuffer } from '@simplewebauthn/browser';
+import { swMessageSchema } from '../../shared/push.ts';
 import { pushSubscriptionSchema } from '../../shared/schemas.ts';
 import { api } from '../api.ts';
 
@@ -47,4 +48,14 @@ export async function resyncPush(): Promise<void> {
   if (subscription !== null) {
     await api.subscribe(pushSubscriptionSchema.parse(subscription.toJSON()));
   }
+}
+
+// Calls back with the notification the user tapped while the app was already open.
+export function listenForNotificationTaps(open: (notificationId: number) => void): void {
+  navigator.serviceWorker?.addEventListener('message', (event: MessageEvent) => {
+    const message = swMessageSchema.safeParse(event.data);
+    if (message.success && message.data.type === 'open-notification') {
+      open(message.data.notificationId);
+    }
+  });
 }

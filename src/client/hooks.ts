@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { z } from 'zod';
-import { swMessageSchema } from '../shared/push.ts';
+import { notificationPath, swMessageSchema } from '../shared/push.ts';
 import type { NotificationPage, StoredNotification } from '../shared/schemas.ts';
 import { ApiError, api } from './api.ts';
 import { readPushStatus } from './lib/push.ts';
@@ -105,7 +105,8 @@ export function useRefreshTriggers(refresh: () => void): void {
       if (document.visibilityState === 'visible') latest.current();
     };
     const onMessage = (event: MessageEvent) => {
-      if (swMessageSchema.safeParse(event.data).success) latest.current();
+      const message = swMessageSchema.safeParse(event.data);
+      if (message.success && message.data.type === 'notification-received') latest.current();
     };
     document.addEventListener('visibilitychange', onVisible);
     navigator.serviceWorker?.addEventListener('message', onMessage);
@@ -193,15 +194,7 @@ export function usePagedNotifications(channelId: string | null): PagedNotificati
     [channelId],
   );
 
-  return {
-    items,
-    hasMore: nextBefore !== null,
-    loading,
-    error,
-    refresh,
-    loadMore,
-    remove,
-  };
+  return { items, hasMore: nextBefore !== null, loading, error, refresh, loadMore, remove };
 }
 
 export const ROUTES = ['notifications', 'channels', 'settings'] as const;
@@ -242,4 +235,8 @@ export function useRoute(): AppLocation {
 
 export function navigateToRoute(route: Route): void {
   window.location.hash = `#/${route}`;
+}
+
+export function navigateToNotification(id: number): void {
+  window.location.hash = notificationPath(id);
 }
