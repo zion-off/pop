@@ -1,0 +1,60 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import type { PushPayload } from '../src/shared/push.ts';
+import type { StoredNotification } from '../src/shared/schemas.ts';
+import type { NewNotification } from '../src/worker/repositories/notifications.ts';
+import { NotificationService } from '../src/worker/services/notifications.ts';
+
+function setup() {
+  const stored: NewNotification[] = [];
+  const pushed: PushPayload[] = [];
+  const broadcast: StoredNotification[] = [];
+  const notifications = {
+    insert: async (notification: NewNotification) => {
+      stored.push(notification);
+      return 42;
+    },
+  };
+  const sender = {
+    send: async (payload: PushPayload) => {
+      pushed.push(payload);
+      return 3;
+    },
+  };
+  const broadcaster = {
+    broadcast: async (_channelId: string, message: StoredNotification) => {
+      broadcast.push(message);
+      return 1;
+    },
+  };
+  const service = new NotificationService(notifications as never, {} as never, sender, broadcaster);
+  return { service, stored, pushed, broadcast };
+}
+
+const channel = (pushEnabled: boolean) => ({
+  keyId: 'k1',
+  channelId: 'c1',
+  channelName: 'deploys',
+  pushEnabled,
+});
+
+describe('NotificationService.send', () => {
+  it('stores, pushes and broadcasts when push is on', async () => {
+    const { service, stored, pushed, broadcast } = setup();
+    const result = await service.send(channel(true), { title: undefined, message: 'done' });
+    assert.deepEqual(result, { id: 42, delivered: 3 });
+    assert.equal(stored.length, 1);
+    assert.deepEqual(pushed, [{ title: 'deploys', message: 'done', channel: 'deploys' }]);
+    assert.equal(broadcast.length, 1);
+  });
+
+  it('still stores and broadcasts but sends no push when push is off', async () => {
+    const { service, stored, pushed, broadcast } = setup();
+    const result = await service.send(channel(false), { title: 'Build', message: 'done' });
+    assert.deepEqual(result, { id: 42, delivered: 0 });
+    assert.equal(stored.length, 1);
+    assert.deepEqual(pushed, []);
+    assert.equal(broadcast[0]?.id, 42);
+    assert.equal(broadcast[0]?.title, 'Build');
+  });
+});

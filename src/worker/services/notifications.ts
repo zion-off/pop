@@ -4,6 +4,7 @@ import { HttpError } from '../errors.ts';
 import type { AuthenticatedKey } from '../repositories/apiKeys.ts';
 import type { NotificationQuery, NotificationRepository } from '../repositories/notifications.ts';
 import type { SettingsRepository } from '../repositories/settings.ts';
+import type { PushPayload } from '../../shared/push.ts';
 import type { MessageBroadcaster } from './hub.ts';
 import type { PushSender } from './push.ts';
 
@@ -38,7 +39,7 @@ export class NotificationService {
       createdAt,
     });
     const [delivered] = await Promise.all([
-      this.sender.send({ title, message: input.message, channel: channel.channelName }),
+      this.deliverPush(channel, { title, message: input.message, channel: channel.channelName }),
       this.broadcaster.broadcast(channel.channelId, {
         id,
         channelId: channel.channelId,
@@ -99,5 +100,13 @@ export class NotificationService {
 
   async clearChannel(channelId: string): Promise<void> {
     await this.notifications.clearChannel(channelId);
+  }
+
+  private async deliverPush(channel: AuthenticatedKey, payload: PushPayload): Promise<number> {
+    if (!channel.pushEnabled) {
+      console.log('push skipped', { channel: channel.channelName, reason: 'channel push is off' });
+      return 0;
+    }
+    return this.sender.send(payload);
   }
 }
