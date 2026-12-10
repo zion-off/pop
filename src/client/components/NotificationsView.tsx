@@ -201,7 +201,7 @@ function ChannelGroups({
         title="No channels yet"
         description="Create a channel to organize notifications."
         action={
-          <Button variant="secondary" size="sm" onClick={() => navigateToRoute('channels')}>
+          <Button variant="secondary" onClick={() => navigateToRoute('channels')}>
             Go to channels
           </Button>
         }

@@ -9,7 +9,6 @@ import { RetentionInput } from './RetentionInput.tsx';
 import { SwipeableRow } from './SwipeableRow.tsx';
 import {
   Button,
-  DestructiveActionRow,
   ErrorBanner,
   GroupSection,
   InlineLoadFailure,
@@ -157,7 +156,7 @@ function PasskeysSection() {
     <GroupSection
       title="Passkeys"
       headerAction={
-        <Button variant="ghost" size="sm" loading={action.pending} onClick={add}>
+        <Button variant="ghost" loading={action.pending} onClick={add}>
           Add
         </Button>
       }
@@ -224,7 +223,7 @@ function AppearanceSection() {
   );
 }
 
-export function SettingsView({ onSignedOut }: { onSignedOut: () => void }) {
+function AccountSection({ onSignedOut }: { onSignedOut: () => void }) {
   const action = useAction();
 
   const signOut = () =>
@@ -233,6 +232,20 @@ export function SettingsView({ onSignedOut }: { onSignedOut: () => void }) {
       onSignedOut();
     });
 
+  return (
+    <GroupSection title="Account">
+      <div className="flex items-center justify-between gap-3 py-3">
+        <span className="text-[15px] text-ink">This device</span>
+        <Button variant="destructive" loading={action.pending} onClick={signOut}>
+          Sign out
+        </Button>
+      </div>
+      <ErrorBanner message={action.error} />
+    </GroupSection>
+  );
+}
+
+export function SettingsView({ onSignedOut }: { onSignedOut: () => void }) {
   return (
     <Screen
       gap={4}
@@ -247,10 +260,7 @@ export function SettingsView({ onSignedOut }: { onSignedOut: () => void }) {
         <RetentionSection />
         <PasskeysSection />
         <AppearanceSection />
-        <div className="grid gap-2 pt-2">
-          <DestructiveActionRow label="Sign out" disabled={action.pending} onClick={signOut} />
-          <ErrorBanner message={action.error} />
-        </div>
+        <AccountSection onSignedOut={onSignedOut} />
       </div>
     </Screen>
   );

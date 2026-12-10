@@ -143,7 +143,7 @@ export function KeyList({ channel, onChanged, onKeyIssued }: KeyListProps) {
     <GroupSection
       title="API keys"
       headerAction={
-        <Button variant="ghost" size="sm" loading={action.pending} onClick={issue}>
+        <Button variant="ghost" loading={action.pending} onClick={issue}>
           New key
         </Button>
       }

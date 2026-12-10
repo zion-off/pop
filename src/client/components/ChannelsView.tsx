@@ -74,7 +74,7 @@ function NewChannelPage({
             <Button
               type="submit"
               form={formId}
-              variant="ghost"
+              variant="primary"
               loading={action.pending}
               disabled={name.trim() === ''}
             >
@@ -136,7 +136,7 @@ function RenameChannelPage({
             <Button
               type="submit"
               form={formId}
-              variant="ghost"
+              variant="primary"
               loading={action.pending}
               disabled={unchanged}
             >

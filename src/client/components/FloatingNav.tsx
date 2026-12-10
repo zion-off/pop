@@ -18,6 +18,7 @@ export function FloatingNav({ route }: { route: Route }) {
         value={route}
         onValueChange={navigateToRoute}
         size="lg"
+        className="bg-surface-subtle/90!"
       />
     </nav>
   );

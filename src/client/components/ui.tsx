@@ -156,7 +156,7 @@ export function SegmentedControl<T extends string>({
       options={options}
       value={value}
       onValueChange={onChange}
-      size={size === 'sm' ? 'md' : 'lg'}
+      size={size === 'sm' ? 'sm' : 'md'}
     />
   );
 }
@@ -419,22 +419,6 @@ export function useConfirm() {
   );
 
   return { ask, dialog };
-}
-
-export function DestructiveActionRow({
-  label,
-  disabled,
-  onClick,
-}: {
-  label: string;
-  disabled?: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <Button variant="destructive" size="lg" disabled={disabled} onClick={onClick}>
-      {label}
-    </Button>
-  );
 }
 
 type SwitchProps = {
