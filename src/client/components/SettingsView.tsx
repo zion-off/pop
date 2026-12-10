@@ -4,6 +4,8 @@ import { configLoader, passkeysLoader, useAction, useResource } from '../hooks.t
 import { formatTime } from '../lib/format.ts';
 import { registerPasskey } from '../lib/passkeys.ts';
 import { COLOR_MODES, useColorMode, type ColorMode } from '../lib/theme.ts';
+import { GlassActionButton } from '@/components/liquid-glass/glass-action-button';
+import { toast } from '@/components/liquid-glass/glass-toast';
 import { RetentionInput } from './RetentionInput.tsx';
 import { SwipeableRow } from './SwipeableRow.tsx';
 import {
@@ -11,12 +13,12 @@ import {
   DestructiveActionRow,
   ErrorBanner,
   GroupSection,
-  InfoBanner,
   InlineLoadFailure,
   SegmentedControl,
   SkeletonBar,
   StatusDot,
   Switch,
+  useConfirm,
 } from './ui.tsx';
 import { Screen } from './Screen.tsx';
 import { usePush } from './usePush.ts';
@@ -40,7 +42,7 @@ function PushSection() {
     <GroupSection>
       <div className="flex min-h-11 items-center justify-between gap-3 py-2">
         <h2 className="text-[15px] text-ink">Notifications</h2>
-        {push.status === null && <SkeletonBar width="51px" height={31} />}
+        {push.status === null && <SkeletonBar width="64px" height={28} />}
         {toggleable && (
           <Switch
             label="Notifications"
@@ -62,23 +64,25 @@ function PushSection() {
         </p>
       )}
       {push.status === 'on' && (
-        <div className="-mx-4 border-t border-hairline">
-          <button
-            type="button"
-            disabled={push.pending}
-            onClick={push.sendTest}
-            className="flex min-h-11 w-full items-center px-4 py-3 text-left text-[15px] text-accent active:bg-tint disabled:opacity-40"
+        <div className="border-t border-hairline py-3">
+          <GlassActionButton
+            material="tinted"
+            size="md"
+            className="bg-accent text-on-accent"
+            pendingLabel="Sending"
+            successLabel="Sent"
+            errorLabel="Try Again"
+            resetAfter={3000}
+            onAction={push.sendTest}
+            onActionError={(failure) =>
+              toast.error(failure instanceof Error ? failure.message : 'Test failed.')
+            }
           >
             Send Test Notification
-          </button>
+          </GlassActionButton>
         </div>
       )}
-      {(push.result !== null || push.error !== null) && (
-        <div className="grid gap-2 border-t border-hairline py-3">
-          <InfoBanner message={push.result} />
-          <ErrorBanner message={push.error} />
-        </div>
-      )}
+      <ErrorBanner message={push.error} />
     </GroupSection>
   );
 }
@@ -136,12 +140,20 @@ function PasskeysSection() {
       passkeys.reload();
     });
 
-  const remove = (id: string) =>
-    void action.run(async () => {
-      await api.removePasskey(id);
-      setSwipedId(null);
-      passkeys.reload();
+  const confirm = useConfirm();
+
+  const remove = (id: string) => {
+    setSwipedId(null);
+    confirm.ask({
+      title: 'Remove this passkey?',
+      description: 'You will no longer be able to sign in with it.',
+      confirmLabel: 'Remove Passkey',
+      onConfirm: async () => {
+        await api.removePasskey(id);
+        passkeys.reload();
+      },
     });
+  };
 
   const list = passkeys.data?.passkeys ?? [];
   const canRemove = list.length >= 2;
@@ -150,7 +162,7 @@ function PasskeysSection() {
     <GroupSection
       title="Passkeys"
       headerAction={
-        <Button variant="ghost" size="sm" loading={action.pending} onClick={add} className="-mr-3">
+        <Button variant="ghost" size="sm" loading={action.pending} onClick={add}>
           Add
         </Button>
       }
@@ -193,11 +205,8 @@ function PasskeysSection() {
           )}
         </ul>
       )}
-      {action.error !== null && (
-        <div className="border-t border-hairline py-3">
-          <ErrorBanner message={action.error} />
-        </div>
-      )}
+      {confirm.dialog}
+      <ErrorBanner message={action.error} />
     </GroupSection>
   );
 }

@@ -1,16 +1,15 @@
 import { useState } from 'react';
-import { CaretDownIcon, CaretRightIcon } from '@phosphor-icons/react';
+import { CaretDownIcon, CaretRightIcon, CopyIcon } from '@phosphor-icons/react';
 import { api } from '../api.ts';
 import type { Channel } from '../../shared/schemas.ts';
 import { useAction } from '../hooks.ts';
 import { formatTime } from '../lib/format.ts';
 import { SwipeableRow } from './SwipeableRow.tsx';
-import { Button, ErrorBanner, GroupSection, StatusDot } from './ui.tsx';
+import { toast } from '@/components/liquid-glass/glass-toast';
+import { Button, ErrorBanner, GroupSection, StatusDot, useConfirm } from './ui.tsx';
 import { Screen } from './Screen.tsx';
 
 export type RevealedKey = { channelName: string; key: string };
-
-type CopyTarget = 'key' | 'curl';
 
 function curlExample(key: string): string {
   return [
@@ -28,15 +27,13 @@ export function RevealedKeyPage({
   revealed: RevealedKey;
   onDismiss: () => void;
 }) {
-  const [copied, setCopied] = useState<CopyTarget | null>(null);
   const action = useAction();
   const example = curlExample(revealed.key);
 
-  const copy = (target: CopyTarget, text: string) =>
+  const copy = (what: string, text: string) =>
     void action.run(async () => {
       await navigator.clipboard.writeText(text);
-      setCopied(target);
-      window.setTimeout(() => setCopied((current) => (current === target ? null : current)), 1800);
+      toast.success(`${what} copied`);
     });
 
   return (
@@ -48,8 +45,8 @@ export function RevealedKeyPage({
           <h2 className="min-w-0 truncate text-center text-[17px] leading-none font-semibold text-ink">
             New key
           </h2>
-          <div className="-mr-3.5 flex justify-end">
-            <Button variant="ghost" size="lg" onClick={onDismiss}>
+          <div className="flex justify-end">
+            <Button variant="ghost" onClick={onDismiss}>
               Done
             </Button>
           </div>
@@ -67,10 +64,11 @@ export function RevealedKeyPage({
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => copy('key', revealed.key)}
-            className="-mr-3"
+            iconOnly
+            aria-label="Copy key"
+            onClick={() => copy('Key', revealed.key)}
           >
-            {copied === 'key' ? 'Copied' : 'Copy'}
+            <CopyIcon size={16} />
           </Button>
         }
       >
@@ -84,8 +82,14 @@ export function RevealedKeyPage({
       <GroupSection
         title="Example"
         headerAction={
-          <Button variant="ghost" size="sm" onClick={() => copy('curl', example)} className="-mr-3">
-            {copied === 'curl' ? 'Copied' : 'Copy'}
+          <Button
+            variant="ghost"
+            size="sm"
+            iconOnly
+            aria-label="Copy example"
+            onClick={() => copy('Example', example)}
+          >
+            <CopyIcon size={16} />
           </Button>
         }
       >
@@ -115,12 +119,20 @@ export function KeyList({ channel, onChanged, onKeyIssued }: KeyListProps) {
   const activeKeys = channel.keys.filter((key) => key.revokedAt === null);
   const revokedKeys = channel.keys.filter((key) => key.revokedAt !== null);
 
-  const revoke = (id: string) =>
-    void action.run(async () => {
-      await api.revokeKey(id);
-      setSwipedId(null);
-      onChanged();
+  const confirm = useConfirm();
+
+  const revoke = (id: string, hint: string) => {
+    setSwipedId(null);
+    confirm.ask({
+      title: `Revoke the key ending in ${hint}?`,
+      description: 'Anything using it will stop working.',
+      confirmLabel: 'Revoke Key',
+      onConfirm: async () => {
+        await api.revokeKey(id);
+        onChanged();
+      },
     });
+  };
 
   const issue = () =>
     void action.run(async () => {
@@ -133,13 +145,7 @@ export function KeyList({ channel, onChanged, onKeyIssued }: KeyListProps) {
     <GroupSection
       title="API keys"
       headerAction={
-        <Button
-          variant="ghost"
-          size="sm"
-          loading={action.pending}
-          onClick={issue}
-          className="-mr-3"
-        >
+        <Button variant="ghost" size="sm" loading={action.pending} onClick={issue}>
           New key
         </Button>
       }
@@ -152,7 +158,7 @@ export function KeyList({ channel, onChanged, onKeyIssued }: KeyListProps) {
             disabled={action.pending}
             actionLabel="Revoke"
             onOpenChange={(isOpen) => setSwipedId(isOpen ? key.id : null)}
-            onDelete={() => revoke(key.id)}
+            onDelete={() => revoke(key.id, key.hint)}
           >
             <div className="grid min-w-0 gap-0.5 px-4 py-3">
               <span className="font-mono text-[14px] text-ink">…{key.hint}</span>
@@ -198,11 +204,8 @@ export function KeyList({ channel, onChanged, onKeyIssued }: KeyListProps) {
           </li>
         )}
       </ul>
-      {action.error !== null && (
-        <div className="border-t border-hairline py-3">
-          <ErrorBanner message={action.error} />
-        </div>
-      )}
+      {confirm.dialog}
+      <ErrorBanner message={action.error} />
     </GroupSection>
   );
 }

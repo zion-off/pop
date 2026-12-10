@@ -32,7 +32,11 @@ function resolveMode(mode: ColorMode): ResolvedMode {
 }
 
 function applyResolvedMode(resolved: ResolvedMode): void {
-  document.documentElement.dataset.mode = resolved;
+  const root = document.documentElement;
+  root.dataset.mode = resolved;
+  // The glass kit follows data-theme and the dark class, not data-mode.
+  root.dataset.theme = resolved;
+  root.classList.toggle('dark', resolved === 'dark');
   const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]:not([media])');
   if (meta !== null) {
     meta.content = THEME_COLORS[resolved];

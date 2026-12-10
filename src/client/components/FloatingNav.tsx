@@ -1,5 +1,5 @@
+import { GlassTabs } from '@/components/liquid-glass/glass-tabs';
 import { ROUTE_LABELS, ROUTES, navigateToRoute, type Route } from '../hooks.ts';
-import { SpringPillTrack } from './SpringPillTrack.tsx';
 
 const NAV_OPTIONS = ROUTES.map((value) => ({
   value,
@@ -12,11 +12,12 @@ export function FloatingNav({ route }: { route: Route }) {
       aria-label="Main"
       className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] left-1/2 z-20 -translate-x-1/2"
     >
-      <SpringPillTrack
+      <GlassTabs
+        aria-label="Sections"
         options={NAV_OPTIONS}
         value={route}
-        onChange={navigateToRoute}
-        variant="floating"
+        onValueChange={navigateToRoute}
+        size="lg"
       />
     </nav>
   );

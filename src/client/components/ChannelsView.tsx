@@ -1,10 +1,23 @@
-import { useId, useState, type FormEvent } from 'react';
-import { CaretRightIcon, PlusIcon } from '@phosphor-icons/react';
+import { useState } from 'react';
+import {
+  CaretRightIcon,
+  DotsThreeIcon,
+  PencilSimpleIcon,
+  PlusIcon,
+  TrashIcon,
+} from '@phosphor-icons/react';
 import { api } from '../api.ts';
 import { LIMITS } from '../../shared/limits.ts';
 import type { Channel } from '../../shared/schemas.ts';
-import { channelsLoader, configLoader, useAction, useResource } from '../hooks.ts';
+import { channelsLoader, configLoader, useResource } from '../hooks.ts';
 import { pluralize } from '../lib/format.ts';
+import {
+  GlassDropdownMenu,
+  GlassDropdownMenuContent,
+  GlassDropdownMenuItem,
+  GlassDropdownMenuSeparator,
+  GlassDropdownMenuTrigger,
+} from '@/components/liquid-glass/glass-dropdown-menu';
 import { Screen } from './Screen.tsx';
 import { KeyList, RevealedKeyPage, type RevealedKey } from './Keys.tsx';
 import { RetentionInput } from './RetentionInput.tsx';
@@ -13,139 +26,94 @@ import {
   Button,
   ChannelListSkeleton,
   EmptyState,
-  ErrorBanner,
   FieldInput,
+  FormDialog,
   GroupSection,
   LoadFailure,
   SubpageHeader,
+  useConfirm,
+  type ConfirmRequest,
 } from './ui.tsx';
 
-type ChannelScreen =
-  | { view: 'list' }
-  | { view: 'create' }
-  | { view: 'detail'; channelId: string }
-  | { view: 'rename'; channelId: string };
+type ChannelScreen = { view: 'list' } | { view: 'detail'; channelId: string };
 
-function NewChannelPage({
-  onBack,
+function NewChannelDialog({
+  open,
+  onOpenChange,
   onCreated,
 }: {
-  onBack: () => void;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   onCreated: (channelId: string, channelName: string, key: string) => void;
 }) {
-  const formId = useId();
   const [name, setName] = useState('');
-  const action = useAction();
-
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    const trimmed = name.trim();
-    if (trimmed === '') return;
-    void action.run(async () => {
-      const created = await api.createChannel(trimmed);
-      onCreated(created.channel.id, created.channel.name, created.key.key);
-    });
-  };
+  const trimmed = name.trim();
 
   return (
-    <Screen
-      gap={5}
-      header={
-        <SubpageHeader
-          title="New channel"
-          backLabel="Back to channels"
-          onBack={onBack}
-          action={
-            <Button
-              type="submit"
-              form={formId}
-              variant="ghost"
-              size="lg"
-              loading={action.pending}
-              disabled={name.trim() === ''}
-            >
-              Save
-            </Button>
-          }
-        />
-      }
+    <FormDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title="New Channel"
+      submitLabel="Create"
+      canSubmit={trimmed !== ''}
+      onSubmit={async () => {
+        const created = await api.createChannel(trimmed);
+        setName('');
+        onCreated(created.channel.id, created.channel.name, created.key.key);
+      }}
     >
-      <form id={formId} onSubmit={submit} className="grid gap-4">
-        <FieldInput
-          aria-label="Channel name"
-          placeholder="Channel name"
-          value={name}
-          maxLength={LIMITS.channelName}
-          onValueChange={setName}
-          autoFocus
-          required
-        />
-        <ErrorBanner message={action.error} />
-      </form>
-    </Screen>
+      <FieldInput
+        aria-label="Channel name"
+        placeholder="Channel name"
+        value={name}
+        maxLength={LIMITS.channelName}
+        onValueChange={setName}
+        autoFocus
+        required
+      />
+    </FormDialog>
   );
 }
 
-function RenameChannelPage({
+function RenameChannelDialog({
   channel,
-  onBack,
+  open,
+  onOpenChange,
   onRenamed,
 }: {
   channel: Channel;
-  onBack: () => void;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   onRenamed: () => void;
 }) {
-  const formId = useId();
   const [draft, setDraft] = useState(channel.name);
-  const action = useAction();
   const trimmed = draft.trim();
-  const unchanged = trimmed === '' || trimmed === channel.name;
-
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    if (unchanged) return;
-    void action.run(async () => {
-      await api.updateChannel(channel.id, { name: trimmed });
-      onRenamed();
-    });
-  };
 
   return (
-    <Screen
-      gap={5}
-      header={
-        <SubpageHeader
-          title="Rename channel"
-          backLabel="Back to channel"
-          onBack={onBack}
-          action={
-            <Button
-              type="submit"
-              form={formId}
-              variant="ghost"
-              size="lg"
-              loading={action.pending}
-              disabled={unchanged}
-            >
-              Save
-            </Button>
-          }
-        />
-      }
+    <FormDialog
+      open={open}
+      onOpenChange={(next) => {
+        if (next) setDraft(channel.name);
+        onOpenChange(next);
+      }}
+      title="Rename Channel"
+      submitLabel="Save"
+      canSubmit={trimmed !== '' && trimmed !== channel.name}
+      onSubmit={async () => {
+        await api.updateChannel(channel.id, { name: trimmed });
+        onRenamed();
+      }}
     >
-      <form id={formId} onSubmit={submit} className="grid gap-4">
-        <FieldInput
-          aria-label="Channel name"
-          placeholder="Channel name"
-          value={draft}
-          maxLength={LIMITS.channelName}
-          onValueChange={setDraft}
-          autoFocus
-          required
-        />
-        <ErrorBanner message={action.error} />
-      </form>
-    </Screen>
+      <FieldInput
+        aria-label="Channel name"
+        placeholder="Channel name"
+        value={draft}
+        maxLength={LIMITS.channelName}
+        onValueChange={setDraft}
+        autoFocus
+        required
+      />
+    </FormDialog>
   );
 }
 
@@ -153,7 +121,7 @@ type DetailProps = {
   channel: Channel;
   defaultDays: number;
   onBack: () => void;
-  onRename: () => void;
+  onDelete: () => void;
   onChanged: () => void;
   onKeyIssued: (key: RevealedKey) => void;
 };
@@ -162,44 +130,67 @@ function ChannelDetail({
   channel,
   defaultDays,
   onBack,
-  onRename,
+  onDelete,
   onChanged,
   onKeyIssued,
 }: DetailProps) {
-  return (
-    <Screen
-      gap={6}
-      header={
-        <SubpageHeader
-          title={channel.name}
-          backLabel="Back to channels"
-          onBack={onBack}
-          action={
-            <Button variant="ghost" size="lg" onClick={onRename}>
-              Edit
-            </Button>
-          }
-        />
-      }
-    >
-      <KeyList channel={channel} onChanged={onChanged} onKeyIssued={onKeyIssued} />
+  const [renaming, setRenaming] = useState(false);
 
-      <GroupSection title="Retention">
-        <div className="py-3">
-          <RetentionInput
-            key={channel.id}
-            label="Keep for"
-            value={channel.retentionDays}
-            allowDefault
-            defaultDays={defaultDays}
-            onSave={async (days) => {
-              await api.updateChannel(channel.id, { retentionDays: days });
-              onChanged();
-            }}
+  return (
+    <>
+      <Screen
+        gap={6}
+        header={
+          <SubpageHeader
+            title={channel.name}
+            backLabel="Back to channels"
+            onBack={onBack}
+            action={
+              <GlassDropdownMenu>
+                <GlassDropdownMenuTrigger aria-label="Channel actions" className="w-10 !px-0">
+                  <DotsThreeIcon size={20} />
+                </GlassDropdownMenuTrigger>
+                <GlassDropdownMenuContent align="end">
+                  <GlassDropdownMenuItem onSelect={() => setRenaming(true)}>
+                    <PencilSimpleIcon />
+                    Rename
+                  </GlassDropdownMenuItem>
+                  <GlassDropdownMenuSeparator />
+                  <GlassDropdownMenuItem destructive onSelect={onDelete}>
+                    <TrashIcon />
+                    Delete Channel
+                  </GlassDropdownMenuItem>
+                </GlassDropdownMenuContent>
+              </GlassDropdownMenu>
+            }
           />
-        </div>
-      </GroupSection>
-    </Screen>
+        }
+      >
+        <KeyList channel={channel} onChanged={onChanged} onKeyIssued={onKeyIssued} />
+
+        <GroupSection title="Retention">
+          <div className="py-3">
+            <RetentionInput
+              key={channel.id}
+              label="Keep for"
+              value={channel.retentionDays}
+              allowDefault
+              defaultDays={defaultDays}
+              onSave={async (days) => {
+                await api.updateChannel(channel.id, { retentionDays: days });
+                onChanged();
+              }}
+            />
+          </div>
+        </GroupSection>
+      </Screen>
+      <RenameChannelDialog
+        channel={channel}
+        open={renaming}
+        onOpenChange={setRenaming}
+        onRenamed={onChanged}
+      />
+    </>
   );
 }
 
@@ -210,9 +201,19 @@ function channelSummary(channel: Channel, defaultDays: number): string {
 }
 
 export function ChannelsView() {
+  const confirm = useConfirm();
+  return (
+    <>
+      <ChannelsScreens askConfirm={confirm.ask} />
+      {confirm.dialog}
+    </>
+  );
+}
+
+function ChannelsScreens({ askConfirm }: { askConfirm: (request: ConfirmRequest) => void }) {
   const channels = useResource(channelsLoader);
   const config = useResource(configLoader);
-  const deleteAction = useAction();
+  const [creating, setCreating] = useState(false);
   const [screen, setScreen] = useState<ChannelScreen>({ view: 'list' });
   const [revealed, setRevealed] = useState<RevealedKey | null>(null);
   const [swipedId, setSwipedId] = useState<string | null>(null);
@@ -222,12 +223,19 @@ export function ChannelsView() {
     config.reload();
   };
 
-  const removeChannel = (id: string) =>
-    void deleteAction.run(async () => {
-      await api.deleteChannel(id);
-      setSwipedId(null);
-      reload();
+  const removeChannel = (channel: Channel) => {
+    setSwipedId(null);
+    askConfirm({
+      title: `Delete “${channel.name}”?`,
+      description: 'Its notifications and API keys are deleted too. This cannot be undone.',
+      confirmLabel: 'Delete Channel',
+      onConfirm: async () => {
+        await api.deleteChannel(channel.id);
+        setScreen({ view: 'list' });
+        reload();
+      },
     });
+  };
 
   if (channels.error !== null && channels.data === null) {
     return (
@@ -243,14 +251,7 @@ export function ChannelsView() {
         header={
           <div className="flex min-h-11 items-center justify-between gap-2">
             <h1 className="text-[22px] leading-none font-bold tracking-tight text-ink">Channels</h1>
-            <Button
-              variant="ghost"
-              size="sm"
-              iconOnly
-              aria-label="New channel"
-              disabled
-              className="-mr-2.5"
-            >
+            <Button variant="ghost" size="sm" iconOnly aria-label="New channel" disabled>
               <PlusIcon size={20} />
             </Button>
           </div>
@@ -269,36 +270,6 @@ export function ChannelsView() {
     return <RevealedKeyPage revealed={revealed} onDismiss={() => setRevealed(null)} />;
   }
 
-  if (screen.view === 'create') {
-    return (
-      <NewChannelPage
-        onBack={() => setScreen({ view: 'list' })}
-        onCreated={(channelId, channelName, key) => {
-          setRevealed({ channelName, key });
-          setScreen({ view: 'detail', channelId });
-          reload();
-        }}
-      />
-    );
-  }
-
-  if (screen.view === 'rename') {
-    const channel = findChannel(screen.channelId);
-    if (channel !== null) {
-      return (
-        <RenameChannelPage
-          key={channel.id}
-          channel={channel}
-          onBack={() => setScreen({ view: 'detail', channelId: channel.id })}
-          onRenamed={() => {
-            setScreen({ view: 'detail', channelId: channel.id });
-            reload();
-          }}
-        />
-      );
-    }
-  }
-
   if (screen.view === 'detail') {
     const channel = findChannel(screen.channelId);
     if (channel !== null) {
@@ -307,7 +278,7 @@ export function ChannelsView() {
           channel={channel}
           defaultDays={defaultRetentionDays}
           onBack={() => setScreen({ view: 'list' })}
-          onRename={() => setScreen({ view: 'rename', channelId: channel.id })}
+          onDelete={() => removeChannel(channel)}
           onChanged={reload}
           onKeyIssued={setRevealed}
         />
@@ -328,8 +299,7 @@ export function ChannelsView() {
             size="sm"
             iconOnly
             aria-label="New channel"
-            onClick={() => setScreen({ view: 'create' })}
-            className="-mr-2.5"
+            onClick={() => setCreating(true)}
           >
             <PlusIcon size={20} />
           </Button>
@@ -347,9 +317,9 @@ export function ChannelsView() {
             <SwipeableRow
               key={channel.id}
               open={swipedId === channel.id}
-              disabled={deleteAction.pending}
+              disabled={false}
               onOpenChange={(isOpen) => setSwipedId(isOpen ? channel.id : null)}
-              onDelete={() => removeChannel(channel.id)}
+              onDelete={() => removeChannel(channel)}
             >
               <button
                 type="button"
@@ -370,7 +340,15 @@ export function ChannelsView() {
           ))}
         </ul>
       )}
-      <ErrorBanner message={deleteAction.error} />
+      <NewChannelDialog
+        open={creating}
+        onOpenChange={setCreating}
+        onCreated={(channelId, channelName, key) => {
+          setRevealed({ channelName, key });
+          setScreen({ view: 'detail', channelId });
+          reload();
+        }}
+      />
     </Screen>
   );
 }

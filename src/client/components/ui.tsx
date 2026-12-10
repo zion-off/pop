@@ -1,30 +1,37 @@
-import { useId, useState, type ComponentPropsWithoutRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ComponentPropsWithoutRef, type ReactNode } from 'react';
 import { CaretLeftIcon, EyeIcon, EyeSlashIcon, WarningIcon } from '@phosphor-icons/react';
-import { SpringPillTrack, type PillOption } from './SpringPillTrack.tsx';
+import { Field, FieldLabel } from '@ui-sdk/react/field';
+import { GlassInput, GlassInputError } from '@/components/liquid-glass/glass-input';
+import { GlassTabs } from '@/components/liquid-glass/glass-tabs';
+import { GlassButton } from '@/components/liquid-glass/glass-button';
+import { toast } from '@/components/liquid-glass/glass-toast';
+import { Switch as GlassSwitch } from '@/components/liquid-glass/controls/Switch';
+import {
+  GlassDialog,
+  GlassDialogClose,
+  GlassDialogContent,
+  GlassDialogDescription,
+  GlassDialogFooter,
+  GlassDialogTitle,
+} from '@/components/liquid-glass/glass-dialog';
 
 type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'destructive';
 type ButtonSize = 'sm' | 'base' | 'lg';
 
-const BUTTON_VARIANT_CLASSES: Record<ButtonVariant, string> = {
-  primary: 'bg-accent text-on-accent active:opacity-80',
-  secondary: 'bg-surface-subtle text-ink active:opacity-70',
-  ghost: 'bg-transparent text-accent active:opacity-60',
-  destructive: 'bg-danger text-on-accent active:opacity-80',
+// Panels are flat, so every button is tinted glass: clear glass would read as a grey pill.
+const BUTTON_TONE_CLASSES: Record<ButtonVariant, string> = {
+  primary: 'bg-accent text-on-accent',
+  secondary: 'bg-surface-subtle text-ink',
+  ghost: 'bg-surface-subtle text-ink',
+  destructive: 'bg-danger text-on-accent',
 };
 
-const BUTTON_SIZE_CLASSES: Record<ButtonSize, string> = {
-  sm: 'min-h-10 px-3 text-[14px] gap-1.5',
-  base: 'min-h-11 px-3.5 text-[15px] gap-1.5',
-  lg: 'min-h-11 px-3.5 text-[17px] leading-none gap-1.5',
-};
+// sm is a 32px button in a section title; base is 40px (header rows); lg is 48px (a form's main action).
+const BUTTON_SIZES = { sm: 'sm', base: 'md', lg: 'lg' } as const;
+const ICON_ONLY_WIDTHS = { sm: 'w-8', base: 'w-10', lg: 'w-12' } as const;
 
-const ICON_BUTTON_SIZE_CLASSES: Record<ButtonSize, string> = {
-  sm: 'size-10',
-  base: 'size-11',
-  lg: 'size-11',
-};
-
-type ButtonProps = Omit<ComponentPropsWithoutRef<'button'>, 'className'> & {
+type ButtonProps = Omit<ComponentPropsWithoutRef<'button'>, 'className' | 'onClick'> & {
+  onClick?: () => void;
   variant?: ButtonVariant;
   size?: ButtonSize;
   iconOnly?: boolean;
@@ -43,98 +50,93 @@ export function Button({
   children,
   ...rest
 }: ButtonProps) {
-  const sizeClass = iconOnly ? ICON_BUTTON_SIZE_CLASSES[size] : BUTTON_SIZE_CLASSES[size];
   return (
-    <button
+    <GlassButton
       type={type}
+      material="tinted"
+      size={BUTTON_SIZES[size]}
       disabled={disabled || loading}
-      className={`inline-flex shrink-0 items-center justify-center rounded-lg font-medium whitespace-nowrap disabled:opacity-40 ${BUTTON_VARIANT_CLASSES[variant]} ${sizeClass} ${className}`}
+      aria-busy={loading || undefined}
+      className={`${BUTTON_TONE_CLASSES[variant]} ${iconOnly ? `${ICON_ONLY_WIDTHS[size]} !px-0` : ''} ${className}`}
       {...rest}
     >
       {children}
-    </button>
+    </GlassButton>
   );
 }
 
-type FieldInputProps = Omit<ComponentPropsWithoutRef<'input'>, 'onChange' | 'className'> & {
+type FieldInputProps = Omit<
+  ComponentPropsWithoutRef<'input'>,
+  'onChange' | 'className' | 'size' | 'value' | 'defaultValue'
+> & {
+  value?: string;
   label?: string;
   error?: string;
   onValueChange: (value: string) => void;
+  end?: ReactNode;
   className?: string;
 };
 
+// Panels are flat, so the field is tinted glass on the subtle surface.
 export function FieldInput({
   label,
   error,
   onValueChange,
-  id,
+  end,
   className = '',
+  type,
+  value,
   ...rest
 }: FieldInputProps) {
-  const generatedId = useId();
-  const inputId = id ?? generatedId;
-
   return (
-    <div className="grid gap-1.5">
+    <Field invalid={error !== undefined} className="grid gap-1.5">
       {label !== undefined && (
-        <label htmlFor={inputId} className="text-[13px] text-ink-secondary">
-          {label}
-        </label>
+        <FieldLabel className="px-1 text-[13px] text-ink-secondary">{label}</FieldLabel>
       )}
-      <div
-        className={`-mx-4 border-y px-4 ${error !== undefined ? 'border-danger' : 'border-hairline'}`}
-      >
-        <input
-          id={inputId}
-          onChange={(event) => onValueChange(event.target.value)}
-          className={`w-full bg-transparent py-3 text-[16px] text-ink caret-accent outline-none placeholder:text-ink-tertiary ${className}`}
-          {...rest}
-        />
-      </div>
-      {error !== undefined && <p className="text-[13px] text-danger">{error}</p>}
-    </div>
+      <GlassInput
+        size="lg"
+        material="tinted"
+        type={type}
+        value={value}
+        onValueChange={onValueChange}
+        end={end}
+        clearable={end === undefined}
+        clearLabel="Clear"
+        className={`w-full bg-surface-subtle text-ink ${className}`}
+        {...rest}
+      />
+      {error !== undefined && (
+        <GlassInputError match={true} hideAfter={0}>
+          {error}
+        </GlassInputError>
+      )}
+    </Field>
   );
 }
 
-type SecretInputProps = Omit<FieldInputProps, 'type'>;
+type SecretInputProps = Omit<FieldInputProps, 'type' | 'end'>;
 
-export function SecretInput({ label, error, onValueChange, id, ...rest }: SecretInputProps) {
+export function SecretInput(props: SecretInputProps) {
   const [visible, setVisible] = useState(false);
-  const generatedId = useId();
-  const inputId = id ?? generatedId;
-
   return (
-    <div className="grid gap-1.5">
-      {label !== undefined && (
-        <label htmlFor={inputId} className="text-[13px] text-ink-secondary">
-          {label}
-        </label>
-      )}
-      <div
-        className={`-mx-4 flex items-center border-y px-4 ${error !== undefined ? 'border-danger' : 'border-hairline'}`}
-      >
-        <input
-          id={inputId}
-          type={visible ? 'text' : 'password'}
-          onChange={(event) => onValueChange(event.target.value)}
-          className="w-full bg-transparent py-3 pr-2 text-[16px] text-ink caret-accent outline-none placeholder:text-ink-tertiary"
-          {...rest}
-        />
+    <FieldInput
+      {...props}
+      type={visible ? 'text' : 'password'}
+      end={
         <button
           type="button"
           aria-label={visible ? 'Hide value' : 'Show value'}
           onClick={() => setVisible((prev) => !prev)}
-          className="-mr-2.5 inline-flex size-11 shrink-0 items-center justify-center rounded-md text-ink-secondary active:opacity-60"
+          className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-ink-secondary active:opacity-60"
         >
           {visible ? <EyeSlashIcon size={18} /> : <EyeIcon size={18} />}
         </button>
-      </div>
-      {error !== undefined && <p className="text-[13px] text-danger">{error}</p>}
-    </div>
+      }
+    />
   );
 }
 
-export type SegmentOption<T extends string> = PillOption<T>;
+export type SegmentOption<T extends string> = { value: T; label: string };
 
 export function SegmentedControl<T extends string>({
   options,
@@ -150,13 +152,12 @@ export function SegmentedControl<T extends string>({
   ariaLabel?: string;
 }) {
   return (
-    <SpringPillTrack
+    <GlassTabs
+      aria-label={ariaLabel ?? 'Options'}
       options={options}
       value={value}
-      onChange={onChange}
-      variant="segmented"
-      size={size}
-      ariaLabel={ariaLabel}
+      onValueChange={onChange}
+      size={size === 'sm' ? 'md' : 'lg'}
     />
   );
 }
@@ -179,38 +180,14 @@ export function StatusDot({ tone, label }: { tone: StatusTone; label: string }) 
   );
 }
 
-// Errors from an action show as an iOS alert. It reappears for each new failure.
+// Errors from an action arrive as a toast. A new failure shows a new toast.
 export function ErrorBanner({ message }: { message: string | null }) {
-  const [dismissed, setDismissed] = useState<string | null>(null);
-  if (message === null) {
-    if (dismissed !== null) setDismissed(null);
-    return null;
-  }
-  if (dismissed === message) return null;
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-10">
-      <div
-        role="alertdialog"
-        aria-modal="true"
-        aria-label="Error"
-        className="ios-alert squircle w-[270px] overflow-hidden bg-surface-elevated text-center"
-        style={{ borderRadius: 14 }}
-      >
-        <div className="grid gap-1 px-4 pt-5 pb-4">
-          <p className="text-[17px] leading-snug font-semibold text-ink">Something Went Wrong</p>
-          <p className="text-[13px] leading-snug break-words text-ink">{message}</p>
-        </div>
-        <button
-          type="button"
-          autoFocus
-          onClick={() => setDismissed(message)}
-          className="min-h-11 w-full border-t border-hairline text-[17px] font-semibold text-accent active:bg-tint"
-        >
-          OK
-        </button>
-      </div>
-    </div>
-  );
+  useEffect(() => {
+    if (message === null) return;
+    const id = toast.error(message);
+    return () => toast.dismiss(id);
+  }, [message]);
+  return null;
 }
 
 export function InfoBanner({ message }: { message: string | null }) {
@@ -264,13 +241,7 @@ export function LoadFailure({ error, onRetry }: RetryProps) {
         <p className="text-[20px] font-semibold text-ink">Unable to Load</p>
         <p className="max-w-xs text-[15px] text-ink-secondary">{error}</p>
       </div>
-      <button
-        type="button"
-        onClick={onRetry}
-        className="min-h-11 px-3 text-[17px] text-accent active:opacity-60"
-      >
-        Try Again
-      </button>
+      <Button onClick={onRetry}>Try Again</Button>
     </div>
   );
 }
@@ -392,48 +363,131 @@ export function SubpageHeader({ title, backLabel, onBack, action }: SubpageHeade
   return (
     <div className="grid min-h-11 grid-cols-[1fr_auto_1fr] items-center gap-2">
       <div className="flex justify-start">
-        <Button variant="ghost" iconOnly aria-label={backLabel} onClick={onBack} className="-ml-3">
+        <Button variant="ghost" iconOnly aria-label={backLabel} onClick={onBack}>
           <CaretLeftIcon size={22} />
         </Button>
       </div>
       <h2 className="min-w-0 truncate text-center text-[17px] leading-none font-semibold text-ink">
         {title}
       </h2>
-      <div className="-mr-3.5 flex justify-end">{action}</div>
+      <div className="flex justify-end">{action}</div>
     </div>
   );
 }
 
-type InlineConfirmProps = {
-  message: string;
+export type ConfirmRequest = {
+  title: string;
+  description?: string;
   confirmLabel: string;
-  pending: boolean;
-  error?: string | null;
-  onConfirm: () => void;
-  onCancel: () => void;
+  onConfirm: () => Promise<void>;
 };
 
-export function InlineConfirm({
-  message,
-  confirmLabel,
-  pending,
-  error = null,
-  onConfirm,
-  onCancel,
-}: InlineConfirmProps) {
+// An alert for what cannot be taken back. The dialog stays open while onConfirm runs; a failure
+// arrives as a toast. The last request is kept so the text survives the exit animation.
+export function useConfirm() {
+  const [request, setRequest] = useState<ConfirmRequest | null>(null);
+  const [open, setOpen] = useState(false);
+
+  const ask = (next: ConfirmRequest) => {
+    setRequest(next);
+    setOpen(true);
+  };
+
+  const dialog = (
+    <GlassDialog alert open={open} onOpenChange={setOpen}>
+      <GlassDialogContent>
+        <GlassDialogTitle>{request?.title}</GlassDialogTitle>
+        {request?.description !== undefined && (
+          <GlassDialogDescription>{request.description}</GlassDialogDescription>
+        )}
+        <GlassDialogFooter>
+          <GlassDialogClose>Cancel</GlassDialogClose>
+          <GlassDialogClose
+            variant="solid"
+            action={async () => {
+              try {
+                await request?.onConfirm();
+              } catch (failure) {
+                toast.error(failure instanceof Error ? failure.message : 'Something went wrong.');
+              }
+            }}
+          >
+            {request?.confirmLabel}
+          </GlassDialogClose>
+        </GlassDialogFooter>
+      </GlassDialogContent>
+    </GlassDialog>
+  );
+
+  return { ask, dialog };
+}
+
+type FormDialogProps = {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  title: string;
+  submitLabel: string;
+  canSubmit: boolean;
+  onSubmit: () => Promise<void>;
+  children: ReactNode;
+};
+
+// A short form that holds the page. It stays open while onSubmit runs; if that fails it shows a
+// toast and opens again with the text as it was.
+export function FormDialog({
+  open,
+  onOpenChange,
+  title,
+  submitLabel,
+  canSubmit,
+  onSubmit,
+  children,
+}: FormDialogProps) {
+  const submitButton = useRef<HTMLButtonElement>(null);
+  const failed = useRef(false);
+
+  const handleOpenChange = (next: boolean) => {
+    if (!next && failed.current) {
+      failed.current = false;
+      onOpenChange(true);
+      return;
+    }
+    onOpenChange(next);
+  };
+
   return (
-    <div className="-mx-4 grid gap-3 border-y border-hairline px-4 py-3.5">
-      <p className="text-[14px] text-ink-secondary">{message}</p>
-      <ErrorBanner message={error} />
-      <div className="flex justify-end gap-2">
-        <Button variant="secondary" size="sm" disabled={pending} onClick={onCancel}>
-          Cancel
-        </Button>
-        <Button variant="destructive" size="sm" loading={pending} onClick={onConfirm}>
-          {confirmLabel}
-        </Button>
-      </div>
-    </div>
+    <GlassDialog open={open} onOpenChange={handleOpenChange}>
+      <GlassDialogContent>
+        <GlassDialogTitle>{title}</GlassDialogTitle>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (canSubmit) submitButton.current?.click();
+          }}
+          className="grid gap-4"
+        >
+          {children}
+          <GlassDialogFooter>
+            <GlassDialogClose>Cancel</GlassDialogClose>
+            <GlassDialogClose
+              ref={submitButton}
+              variant="solid"
+              disabled={!canSubmit}
+              action={async () => {
+                try {
+                  await onSubmit();
+                } catch (failure) {
+                  failed.current = true;
+                  toast.error(failure instanceof Error ? failure.message : 'Something went wrong.');
+                }
+              }}
+            >
+              {submitLabel}
+            </GlassDialogClose>
+          </GlassDialogFooter>
+        </form>
+      </GlassDialogContent>
+    </GlassDialog>
   );
 }
 
@@ -447,14 +501,9 @@ export function DestructiveActionRow({
   onClick: () => void;
 }) {
   return (
-    <button
-      type="button"
-      disabled={disabled}
-      onClick={onClick}
-      className="-mx-4 min-h-11 px-4 py-3 text-center text-[15px] font-medium text-danger active:bg-tint disabled:opacity-40"
-    >
+    <Button variant="destructive" size="lg" disabled={disabled} onClick={onClick}>
       {label}
-    </button>
+    </Button>
   );
 }
 
@@ -466,20 +515,17 @@ type SwitchProps = {
 };
 
 export function Switch({ checked, onChange, disabled = false, label }: SwitchProps) {
+  // The visible name sits beside the switch in the page; the kit's own label would repeat it.
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      disabled={disabled}
-      onClick={() => onChange(!checked)}
-      className={`relative h-[31px] w-[51px] shrink-0 rounded-full transition-colors duration-200 disabled:opacity-40 ${checked ? 'bg-success' : 'bg-ink-secondary/30'}`}
-    >
-      <span
-        aria-hidden="true"
-        className={`absolute top-0.5 left-0.5 size-[27px] rounded-full bg-white shadow-sm transition-transform duration-200 ${checked ? 'translate-x-5' : ''}`}
+    <label className="inline-flex">
+      <span className="sr-only">{label}</span>
+      <GlassSwitch
+        label=""
+        checked={checked}
+        onChange={onChange}
+        disabled={disabled}
+        color="#34c759"
       />
-    </button>
+    </label>
   );
 }

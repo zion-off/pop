@@ -11,8 +11,8 @@ import {
   useResource,
 } from '../hooks.ts';
 import { formatTime } from '../lib/format.ts';
-import { SquareStackIcon } from './icons.tsx';
 import { PushBanner } from './PushBanner.tsx';
+import { SquareStackIcon } from './icons.tsx';
 import { Screen } from './Screen.tsx';
 import { SwipeableRow } from './SwipeableRow.tsx';
 import {
@@ -20,7 +20,7 @@ import {
   ChannelListSkeleton,
   EmptyState,
   ErrorBanner,
-  InlineConfirm,
+  useConfirm,
   LoadFailure,
   NotificationListSkeleton,
   NotificationSkeletonRows,
@@ -141,15 +141,17 @@ function ChannelNotifications({
   onBack: () => void;
 }) {
   const paged = usePagedNotifications(channel.id);
-  const action = useAction();
-  const [confirmOpen, setConfirmOpen] = useState(false);
-  const confirmClear = () => {
-    void action.run(async () => {
-      await api.clearChannel(channel.id);
-      setConfirmOpen(false);
-      paged.refresh();
+  const confirm = useConfirm();
+  const clearAll = () =>
+    confirm.ask({
+      title: `Delete every notification in ${channel.name}?`,
+      description: 'This cannot be undone.',
+      confirmLabel: 'Clear All',
+      onConfirm: async () => {
+        await api.clearChannel(channel.id);
+        paged.refresh();
+      },
     });
-  };
 
   return (
     <Screen
@@ -162,28 +164,14 @@ function ChannelNotifications({
           backLabel="Back to channels"
           onBack={onBack}
           action={
-            <Button
-              variant="ghost"
-              size="lg"
-              disabled={action.pending || paged.items.length === 0}
-              onClick={() => setConfirmOpen(true)}
-            >
+            <Button variant="ghost" disabled={paged.items.length === 0} onClick={clearAll}>
               Clear
             </Button>
           }
         />
       }
     >
-      {confirmOpen && (
-        <InlineConfirm
-          message={`Delete every notification in ${channel.name}? This cannot be undone.`}
-          confirmLabel="Clear all"
-          pending={action.pending}
-          error={action.error}
-          onConfirm={confirmClear}
-          onCancel={() => setConfirmOpen(false)}
-        />
-      )}
+      {confirm.dialog}
 
       <NotificationItems paged={paged} showChannel={false} />
     </Screen>
@@ -273,18 +261,16 @@ export function NotificationsView() {
           <h1 className="text-[22px] leading-none font-bold tracking-tight text-ink">
             Notifications
           </h1>
-          <div className="-mr-2.5 flex items-center">
-            <Button
-              variant="ghost"
-              size="sm"
-              iconOnly
-              aria-label="Group by channel"
-              aria-pressed={byChannel}
-              onClick={toggleGrouping}
-            >
-              <SquareStackIcon size={20} filled={byChannel} />
-            </Button>
-          </div>
+          <Button
+            variant="ghost"
+            size="sm"
+            iconOnly
+            aria-label="Group by channel"
+            aria-pressed={byChannel}
+            onClick={toggleGrouping}
+          >
+            <SquareStackIcon size={20} filled={byChannel} />
+          </Button>
         </div>
       }
     >

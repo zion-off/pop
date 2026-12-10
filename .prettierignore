@@ -2,3 +2,5 @@ dist
 .wrangler
 pnpm-lock.yaml
 public
+src/client/components/liquid-glass
+.agents

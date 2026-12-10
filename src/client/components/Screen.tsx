@@ -171,7 +171,7 @@ export function Screen({ header, onRefresh, refreshBusy = false, gap = 5, childr
             }}
           >
             <main
-              className={`mx-auto grid max-w-lg grid-cols-[minmax(0,1fr)] ${GAP_CLASSES[gap]} px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] ${header === undefined ? 'pt-[calc(0.5rem+env(safe-area-inset-top))]' : ''}`}
+              className={`mx-auto grid max-w-lg grid-cols-[minmax(0,1fr)] ${GAP_CLASSES[gap]} px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] ${header === undefined ? 'pt-[calc(0.5rem+env(safe-area-inset-top))]' : 'pt-4'}`}
             >
               {children}
             </main>

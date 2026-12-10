@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { IconContext } from '@phosphor-icons/react';
+import { GlassToaster } from '@/components/liquid-glass/glass-toast';
 import { App } from './App.tsx';
 import { initColorMode } from './lib/theme.ts';
 import './styles.css';
@@ -21,6 +22,7 @@ createRoot(root).render(
   <StrictMode>
     <IconContext.Provider value={{ weight: 'bold' }}>
       <App />
+      <GlassToaster />
     </IconContext.Provider>
   </StrictMode>,
 );

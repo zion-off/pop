@@ -1,6 +1,9 @@
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { retentionDaysSchema } from '../../shared/schemas.ts';
 import { useAction } from '../hooks.ts';
+import { Field, FieldLabel } from '@ui-sdk/react/field';
+import { GlassInput } from '@/components/liquid-glass/glass-input';
+import { toast } from '@/components/liquid-glass/glass-toast';
 import { ErrorBanner } from './ui.tsx';
 
 type Props = {
@@ -21,7 +24,6 @@ function parseDraft(draft: string, allowDefault: boolean): number | null | undef
 }
 
 export function RetentionInput({ label, value, allowDefault, defaultDays, onSave }: Props) {
-  const inputId = useId();
   const [draft, setDraft] = useState(value === null ? '' : String(value));
   const action = useAction();
   const parsed = parseDraft(draft, allowDefault);
@@ -39,6 +41,7 @@ export function RetentionInput({ label, value, allowDefault, defaultDays, onSave
     void run(async () => {
       try {
         await save(days);
+        toast.success('Retention saved');
       } catch (failure) {
         saved.current = previous;
         throw failure;
@@ -61,28 +64,29 @@ export function RetentionInput({ label, value, allowDefault, defaultDays, onSave
 
   return (
     <form onSubmit={submit} className="relative grid gap-2">
-      <div className="flex items-center justify-between gap-3">
-        <label htmlFor={inputId} className="text-[15px] text-ink">
-          {label}
-        </label>
-        <div className="flex items-center gap-1.5">
-          <input
-            id={inputId}
-            type="number"
-            inputMode="numeric"
-            min={1}
-            step={1}
-            value={draft}
-            placeholder={allowDefault ? String(defaultDays) : undefined}
-            onChange={(event) => setDraft(event.target.value)}
-            onBlur={flush}
-            className={`w-14 [appearance:textfield] bg-transparent py-0.5 text-right text-[16px] caret-accent tabular-nums outline-none placeholder:text-ink-tertiary [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none ${validationError !== undefined ? 'text-danger' : 'text-ink'}`}
-          />
-          <span className="text-[15px] text-ink-secondary">days</span>
-        </div>
-      </div>
+      <Field
+        invalid={validationError !== undefined}
+        className="flex items-center justify-between gap-3"
+      >
+        <FieldLabel className="text-[15px] text-ink">{label}</FieldLabel>
+        <GlassInput
+          size="md"
+          material="tinted"
+          type="number"
+          inputMode="numeric"
+          min={1}
+          step={1}
+          value={draft}
+          placeholder={allowDefault ? String(defaultDays) : undefined}
+          onValueChange={setDraft}
+          onBlur={flush}
+          clearable={false}
+          end={<span className="text-[14px] text-ink-secondary">days</span>}
+          className="w-36 bg-surface-subtle text-ink"
+        />
+      </Field>
       {validationError !== undefined && (
-        <p className="absolute top-full right-0 mt-0.5 text-[12px] leading-none text-danger">
+        <p role="alert" className="text-right text-[12px] leading-none text-danger">
           {validationError}
         </p>
       )}
