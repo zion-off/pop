@@ -3,13 +3,15 @@ import { realpathSync, renameSync, writeFileSync, chmodSync } from 'node:fs';
 import { parseSendArgs, joinMessage } from './args.ts';
 import { failureDetail } from './api.ts';
 import { channelName, DEFAULT_CHANNEL, DEFAULT_URL, resolveKey, serverUrl } from './config.ts';
-import { UsageError } from './errors.ts';
+import { FatalError, UsageError } from './errors.ts';
 import { deleteKey, KeystoreError, setKey } from './keystore.ts';
+import { logs } from './logs.ts';
 
 const USAGE = `Usage: pop <command> [options]
 
 Commands:
   send [-c CHANNEL] [-t TITLE] [-q] [MESSAGE...]   Send a notification
+  logs [-c CHANNEL] [-n N|all] [-f]                Print recent messages; -f keeps following
   login [CHANNEL]                                  Store the channel's API key in the system keystore (or a private file)
   logout [CHANNEL]                                 Remove the channel's stored API key
   update                                           Replace this CLI with the latest version
@@ -26,6 +28,7 @@ Examples:
   make 2>&1 | tail -n 5 | pop send -t make
   pop login deploys < keyfile
   pop send -c deploys "released v2"
+  pop logs -c deploys -n 20 -f
 `;
 
 function fail(msg: string, code = 1): never {
@@ -147,6 +150,8 @@ async function main(): Promise<void> {
   switch (cmd) {
     case 'send':
       return send(rest);
+    case 'logs':
+      return logs(rest);
     case 'login':
       return login(rest);
     case 'logout':
@@ -168,6 +173,7 @@ async function main(): Promise<void> {
 
 main().catch((e: unknown) => {
   if (e instanceof UsageError) fail(e.message, 2);
+  if (e instanceof FatalError) fail(e.message);
   if (e instanceof KeystoreError) fail(e.message);
   const code = (e as { code?: string }).code;
   if (code?.startsWith('ERR_PARSE_ARGS')) fail(`${(e as Error).message}; try 'pop --help'`, 2);

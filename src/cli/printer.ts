@@ -1,0 +1,50 @@
+import type { StoredNotification } from '../shared/schemas.ts';
+
+const REMEMBERED_IDS = 1000;
+
+const CONTROL_CHARACTERS = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g;
+
+const printable = (text: string) => text.replace(CONTROL_CHARACTERS, '');
+
+export function formatMessage(message: StoredNotification): string {
+  const [first = '', ...rest] = printable(message.message).split('\n');
+  const head = `${new Date(message.createdAt).toISOString()} ${printable(message.title)}: ${first}`;
+  return [head, ...rest.map((line) => `  ${line}`)].join('\n');
+}
+
+// Prints each message once. A message can arrive both from history and from the
+// live stream, and concurrent sends can arrive out of id order, so duplicates are
+// found by remembering recent ids rather than comparing against the newest one.
+export class MessagePrinter {
+  private readonly write: (text: string) => void;
+  private readonly seen = new Set<number>();
+  private newest = 0;
+
+  constructor(write: (text: string) => void) {
+    this.write = write;
+  }
+
+  get watermark(): number {
+    return this.newest;
+  }
+
+  print(message: StoredNotification): void {
+    if (!this.remember(message.id)) return;
+    this.write(`${formatMessage(message)}\n`);
+  }
+
+  skip(message: StoredNotification): void {
+    this.remember(message.id);
+  }
+
+  private remember(id: number): boolean {
+    if (this.seen.has(id)) return false;
+    this.seen.add(id);
+    this.newest = Math.max(this.newest, id);
+    if (this.seen.size > REMEMBERED_IDS) {
+      const oldest = this.seen.values().next().value;
+      if (oldest !== undefined) this.seen.delete(oldest);
+    }
+    return true;
+  }
+}

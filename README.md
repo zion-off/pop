@@ -50,6 +50,8 @@ You need Node 24+ and curl. The script installs `pop` to `~/.local/bin` (set `PO
 pop login deploys                      # asks for the channel's key, or reads it from stdin
 pop send -c deploys "build finished"
 make 2>&1 | tail -n 5 | pop send -c deploys -t make
+pop logs -c deploys                    # the last 10 messages
+pop logs -c deploys -n 50 -f           # the last 50, then new ones as they arrive
 pop logout deploys
 pop update                             # install the latest version
 ```
@@ -57,6 +59,8 @@ pop update                             # install the latest version
 Keys live in your system keystore, one per channel: the macOS Keychain, or the Secret Service on Linux (through `secret-tool`, from libsecret-tools). If there is no usable keystore, such as on a headless Linux box, `login` stores the key in `~/.config/pop/keys.json` (mode 600) and says so on stderr. The name you pass to `login` is a label of your choosing. It doesn't have to match the channel's name in the app.
 
 Which channel `send` uses comes from `-c`, then `POP_CHANNEL`, then `default`. `POP_KEY` is a key for a single run: if it's set, `send` uses it instead of any stored key, whatever the channel. That suits an agent or CI job that has one channel's key in its environment, or a server with no keyring. `POP_URL` points the CLI at a different server.
+
+`logs` prints a channel's messages oldest first, like `docker logs`. `-n N` (or `--tail N`) picks how many of the most recent to show, with `all` for everything, and defaults to 10. With `-f` it keeps running and prints new messages as they arrive. If the connection drops it reconnects and prints anything it missed. It exits with an error if the key is rejected or revoked.
 
 On success `send` prints the notification id (`-q` hides it). Errors go to stderr. Exit codes are 0 for success, 1 for failure and 2 for bad usage.
 
