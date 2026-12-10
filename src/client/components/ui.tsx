@@ -293,12 +293,19 @@ export function EmptyState({
   );
 }
 
-export function SkeletonBar({ width, height }: { width: string; height: number }) {
+type SkeletonBarProps = {
+  width: string;
+  height: number;
+  // Corner radius in px. A large value makes a pill.
+  radius?: number;
+};
+
+export function SkeletonBar({ width, height, radius = 3 }: SkeletonBarProps) {
   return (
     <div
       aria-hidden="true"
-      style={{ width, height }}
-      className="relative overflow-hidden rounded-[3px] bg-surface-subtle"
+      style={{ width, height, borderRadius: radius }}
+      className="relative overflow-hidden bg-surface-subtle"
     >
       <div className="absolute inset-0 animate-[shimmer_1.4s_infinite_ease-in-out] bg-linear-to-r from-transparent via-tint to-transparent motion-reduce:animate-none" />
     </div>
