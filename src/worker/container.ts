@@ -10,6 +10,7 @@ import { SessionRepository } from './repositories/sessions.ts';
 import { SettingsRepository } from './repositories/settings.ts';
 import { SubscriptionRepository } from './repositories/subscriptions.ts';
 import { ApiKeyService } from './services/apiKeys.ts';
+import { AskService } from './services/asks.ts';
 import { AuthService } from './services/auth.ts';
 import { ChannelService } from './services/channels.ts';
 import { ChannelHubClient, type ListenerGateway } from './services/hub.ts';
@@ -27,6 +28,7 @@ export type Container = {
   apiKeys: ApiKeyService;
   channels: ChannelService;
   notifications: NotificationService;
+  asks: AskService;
   listeners: ListenerGateway;
   pushSender: PushSender;
   retention: RetentionService;
@@ -76,6 +78,7 @@ export function createContainer(env: Bindings, requestUrl: string): Container {
       hub,
       channelRepository,
     ),
+    asks: new AskService(notificationRepository, settings, hub),
     retention: createRetentionService(db),
   };
 }

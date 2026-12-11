@@ -73,6 +73,17 @@ const MIGRATIONS: readonly Migration[] = [
     id: 3,
     statements: ['ALTER TABLE notifications ADD COLUMN url TEXT'],
   },
+  {
+    id: 4,
+    statements: [
+      'ALTER TABLE notifications ADD COLUMN reply_to INTEGER REFERENCES notifications (id) ON DELETE SET NULL',
+      'ALTER TABLE notifications ADD COLUMN action TEXT CHECK (action IS NULL OR json_valid(action))',
+      // Deleting a message looks up its replies, which would otherwise scan the table.
+      'CREATE INDEX IF NOT EXISTS notifications_reply_to ON notifications (reply_to)',
+      `CREATE UNIQUE INDEX IF NOT EXISTS notifications_answer ON notifications (reply_to)
+        WHERE action ->> '$.type' = 'answer'`,
+    ],
+  },
 ];
 
 const appliedSchema = z.object({ id: z.number().int() });

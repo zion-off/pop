@@ -17,6 +17,8 @@ function message(id: number, text = `m${id}`): StoredNotification {
     title: 'deploys',
     message: text,
     url: null,
+    replyTo: null,
+    action: null,
     createdAt: Date.UTC(2026, 11, 10, 5, 4, 55),
   };
 }

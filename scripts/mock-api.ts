@@ -1,6 +1,20 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Plugin } from 'vite';
-import { sendBodySchema, type Channel, type StoredNotification } from '../src/shared/schemas.ts';
+import {
+  answerFields,
+  answerProblem,
+  askAction,
+  isAnswered,
+  isAsk,
+  isClosed,
+} from '../src/shared/ask.ts';
+import {
+  answerBodySchema,
+  sendBodySchema,
+  type AskBody,
+  type Channel,
+  type StoredNotification,
+} from '../src/shared/schemas.ts';
 
 // In-memory fake of the worker API for previewing UI without wrangler, D1 or passkeys.
 // Switch scenarios at runtime: http://localhost:5173/__mock?scenario=empty
@@ -31,7 +45,56 @@ function seed(scenario: Scenario): Store {
     notificationCount: Number(notificationCount),
     keys: [{ id: `key_${index}`, hint: `…a${index}f3`, createdAt: now - 2 * DAY, revokedAt: null }],
   }));
-  const samples: [number, string, string, string?][] = [
+  const samples: [number, string, string, string?, AskBody?][] = [
+    [
+      3,
+      'Deploy to production?',
+      'v2.4 passed staging. Ship it?',
+      'https://github.com/acme/app/pull/490',
+      { options: ['Approve', 'Reject'], input: { label: 'Reason' }, closesIn: 600 },
+    ],
+    [
+      3,
+      'Which region first?',
+      'Rollout order for the cache change.',
+      undefined,
+      {
+        options: ['eu-west-1', 'us-east-1', 'ap-south-1'],
+      },
+    ],
+    [
+      3,
+      'Which regions get the cache change?',
+      'Pick every region to roll out to this week.',
+      undefined,
+      { options: ['eu-west-1', 'us-east-1', 'ap-south-1', 'sa-east-1'], multiple: true },
+    ],
+    [
+      3,
+      'Name the release',
+      'Pick a codename for v2.5.',
+      undefined,
+      {
+        input: { label: 'Codename' },
+      },
+    ],
+    [
+      3,
+      'Rotate the staging key?',
+      'It is 90 days old.',
+      undefined,
+      {
+        options: ['Rotate', 'Later'],
+        closesIn: 600,
+      },
+    ],
+    [
+      3,
+      'Restart the queue workers?',
+      'They have been stuck since the last deploy.',
+      undefined,
+      { options: ['Restart', 'Leave them'] },
+    ],
     [
       0,
       'Deploy succeeded',
@@ -71,8 +134,9 @@ function seed(scenario: Scenario): Store {
       'https://github.com/acme/app/releases/tag/v1.5',
     ],
   ];
-  const notifications = Array.from({ length: 40 }, (_, index) => {
-    const [channelIndex, title, message, url] = samples[index % samples.length]!;
+  const notifications: StoredNotification[] = Array.from({ length: 40 }, (_, index) => {
+    const [channelIndex, title, message, url, ask] = samples[index % samples.length]!;
+    const createdAt = now - index * 47 * MINUTE;
     return {
       id: 1000 - index,
       channelId: `ch_${channelIndex}`,
@@ -80,8 +144,26 @@ function seed(scenario: Scenario): Store {
       title,
       message,
       url: url ?? null,
-      createdAt: now - index * 47 * MINUTE,
+      replyTo: null,
+      action: ask === undefined ? null : askAction(ask, createdAt),
+      createdAt,
     };
+  });
+  // "Which region first?" has been answered, and so has "Restart the queue workers?", whose answer
+  // has since been deleted.
+  const markAnswered = (index: number, answeredAt: number) => {
+    const ask = notifications[index]!;
+    if (!isAsk(ask)) throw new Error(`Sample ${index} must be an ask`);
+    const marked = { ...ask, action: { ...ask.action, answeredAt } };
+    notifications[index] = marked;
+    return marked;
+  };
+  const answered = markAnswered(1, now - MINUTE);
+  markAnswered(5, now - 20 * MINUTE);
+  notifications.unshift({
+    id: 1001,
+    channelName: answered.channelName,
+    ...answerFields(answered, { options: ['eu-west-1'] }, now - MINUTE),
   });
   return { channels, notifications, retention: 30 };
 }
@@ -179,6 +261,12 @@ async function handle(method: string, url: URL, req: IncomingMessage, res: Serve
         title: parsed.data.title ?? channel.name,
         message: parsed.data.message,
         url: parsed.data.url ?? null,
+        // A reply to a message that is not in the channel is stored as no reply, as on the Worker.
+        replyTo:
+          store.notifications.find(
+            (item) => item.id === parsed.data.replyTo && item.channelId === channel.id,
+          )?.id ?? null,
+        action: parsed.data.ask === undefined ? null : askAction(parsed.data.ask, Date.now()),
         createdAt: Date.now(),
       });
       channel.notificationCount += 1;
@@ -214,18 +302,46 @@ async function handle(method: string, url: URL, req: IncomingMessage, res: Serve
     const nextBefore = matching.length > 30 ? items[items.length - 1]!.id : null;
     return json(res, 200, { items, nextBefore });
   }
+  const answerOf = (askId: number) =>
+    store.notifications.find((item) => item.replyTo === askId && item.action?.type === 'answer') ??
+    null;
+  const answerMatch = /^\/notifications\/(\d+)\/answer$/.exec(path);
+  if (answerMatch && method === 'POST') {
+    const ask = store.notifications.find((item) => item.id === Number(answerMatch[1]));
+    if (ask === undefined) return json(res, 404, { error: 'Notification not found' });
+    if (!isAsk(ask)) return json(res, 400, { error: 'Only an ask can be answered' });
+    if (isAnswered(ask.action)) {
+      return json(res, 409, { error: 'This ask has already been answered' });
+    }
+    if (isClosed(ask.action, Date.now())) return json(res, 410, { error: 'This ask is closed' });
+    const parsed = answerBodySchema.safeParse(await readBody(req));
+    if (!parsed.success) return json(res, 400, { error: parsed.error.issues[0]!.message });
+    const problem = answerProblem(ask.action, parsed.data);
+    if (problem !== null) return json(res, 400, { error: problem });
+    const answer: StoredNotification = {
+      id: nextId++,
+      channelName: ask.channelName,
+      ...answerFields(ask, parsed.data, Date.now()),
+    };
+    // Marked on the ask, as the Worker does, so deleting the answer doesn't reopen it.
+    ask.action = { ...ask.action, answeredAt: answer.createdAt };
+    store.notifications.unshift(answer);
+    return json(res, 201, { answer });
+  }
   const notificationMatch = /^\/notifications\/(\d+)$/.exec(path);
   if (notificationMatch && method === 'GET') {
     const notification = store.notifications.find(
       (item) => item.id === Number(notificationMatch[1]),
     );
     if (notification === undefined) return json(res, 404, { error: 'Notification not found' });
-    return json(res, 200, { notification });
+    const answer = isAsk(notification) ? answerOf(notification.id) : null;
+    return json(res, 200, { notification, answer });
   }
   if (notificationMatch) {
-    store.notifications = store.notifications.filter(
-      (item) => item.id !== Number(notificationMatch[1]),
-    );
+    const id = Number(notificationMatch[1]);
+    store.notifications = store.notifications
+      .filter((item) => item.id !== id)
+      .map((item) => (item.replyTo === id ? { ...item, replyTo: null } : item));
     return ok();
   }
   return json(res, 404, { error: `No mock for ${method} ${path}` });

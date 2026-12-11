@@ -13,6 +13,8 @@ const STORED: StoredNotification = {
   title: 'Build',
   message: 'done',
   url: null,
+  replyTo: null,
+  action: null,
   createdAt: 1,
 };
 
@@ -178,5 +180,35 @@ describe('NotificationService.get', () => {
   it('rejects a notification that is gone or expired', async () => {
     const { service } = setup();
     await assert.rejects(service.get(8), { status: 404 });
+  });
+});
+
+describe('NotificationService asks and replies', () => {
+  it('stores an ask that closes after closesIn seconds', async () => {
+    const { service, stored } = setup();
+    const before = Date.now();
+    await service.send(channel(true), {
+      message: 'Ship v2?',
+      ask: { options: ['Approve', 'Reject'], closesIn: 600 },
+    });
+    const action = stored[0]?.action;
+    assert.equal(action?.type, 'ask');
+    assert.deepEqual(action.options, ['Approve', 'Reject']);
+    assert.ok(action.closesAt !== undefined && action.closesAt >= before + 600_000);
+  });
+
+  it('leaves an ask’s link out of its push, so a tap opens the card', async () => {
+    const { service, stored, pushed, broadcast } = setup();
+    const url = 'https://ci.example/runs/9';
+    await service.send(channel(true), { message: 'Ship?', url, ask: { options: ['Yes'] } });
+    assert.equal(stored[0]?.url, url);
+    assert.equal('url' in (pushed[0] ?? {}), false);
+    assert.equal(broadcast[0]?.url, url);
+  });
+
+  it('stores a plain reply with the message it replies to', async () => {
+    const { service, stored } = setup();
+    await service.sendFromApp('c1', { message: 'on it', replyTo: 7 });
+    assert.equal(stored[0]?.replyTo, 7);
   });
 });

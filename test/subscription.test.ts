@@ -13,6 +13,8 @@ const message: StoredNotification = {
   title: 'Deploy',
   message: 'done',
   url: null,
+  replyTo: null,
+  action: null,
   createdAt: 1,
 };
 

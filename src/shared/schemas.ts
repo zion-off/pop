@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ANSWER_SEPARATOR, OPTION_SEPARATOR } from './ask.ts';
 import { LIMITS } from './limits.ts';
 
 const timestampSchema = z.number().int().nonnegative();
@@ -39,18 +40,102 @@ export const createChannelResponseSchema = z.object({
 });
 export const createKeyResponseSchema = z.object({ key: newKeySchema });
 
+const askOptionSchema = z.string().trim().min(1).max(LIMITS.askOption);
+const optionListSchema = z
+  .array(askOptionSchema)
+  .min(1)
+  .max(LIMITS.askOptions)
+  .refine((options) => new Set(options).size === options.length, {
+    message: 'Options must be different',
+  });
+
+// What an ask offers: options to pick from, a labelled field to type in, or both. With
+// `multiple`, one or more of the options can be picked; without it, exactly one.
+const askCardShape = {
+  options: optionListSchema.optional(),
+  multiple: z.boolean().optional(),
+  input: z.object({ label: z.string().trim().min(1).max(LIMITS.askLabel) }).optional(),
+};
+type Card = { options?: unknown; multiple?: boolean; input?: unknown };
+const hasCard = (card: Card) => card.options !== undefined || card.input !== undefined;
+const CARD_REQUIRED = { message: 'An ask needs options, an input, or both' };
+const multipleHasOptions = (card: Card) => card.multiple !== true || card.options !== undefined;
+const MULTIPLE_NEEDS_OPTIONS = { message: 'Picking several needs options to pick from' };
+
+// An answer's message is the options and the text together, which must fit in a message.
+const LONGEST_PICK =
+  LIMITS.askOptions * LIMITS.askOption + (LIMITS.askOptions - 1) * OPTION_SEPARATOR.length;
+export const ANSWER_TEXT_MAX = LIMITS.message - LONGEST_PICK - ANSWER_SEPARATOR.length;
+
+const answerShape = {
+  options: optionListSchema.optional(),
+  text: z.string().trim().min(1).max(ANSWER_TEXT_MAX).optional(),
+};
+const hasAnswer = (answer: { options?: unknown; text?: unknown }) =>
+  answer.options !== undefined || answer.text !== undefined;
+const ANSWER_REQUIRED = { message: 'An answer needs options, text, or both' };
+
+// Sent with a message to make it an ask. It closes `closesIn` seconds after it is sent.
+export const askBodySchema = z
+  .object({
+    ...askCardShape,
+    closesIn: z.number().int().min(1).max(LIMITS.maxAskSeconds).optional(),
+  })
+  .refine(hasCard, CARD_REQUIRED)
+  .refine(multipleHasOptions, MULTIPLE_NEEDS_OPTIONS);
+export type AskBody = z.infer<typeof askBodySchema>;
+
+export const answerBodySchema = z.object(answerShape).refine(hasAnswer, ANSWER_REQUIRED);
+export type AnswerBody = z.infer<typeof answerBodySchema>;
+
+// What a message carries beyond its text, for code to act on. A plain message carries nothing.
+export const askActionSchema = z
+  .object({
+    type: z.literal('ask'),
+    ...askCardShape,
+    closesAt: timestampSchema.optional(),
+    // Set once it is answered, and kept if the answer is deleted, so it is never answered twice.
+    answeredAt: timestampSchema.optional(),
+  })
+  .refine(hasCard, CARD_REQUIRED)
+  .refine(multipleHasOptions, MULTIPLE_NEEDS_OPTIONS);
+export type AskAction = z.infer<typeof askActionSchema>;
+
+export const answerActionSchema = z
+  .object({ type: z.literal('answer'), ...answerShape })
+  .refine(hasAnswer, ANSWER_REQUIRED);
+export type AnswerAction = z.infer<typeof answerActionSchema>;
+
+export const actionSchema = z.discriminatedUnion('type', [askActionSchema, answerActionSchema]);
+export type Action = z.infer<typeof actionSchema>;
+
+const notificationIdSchema = z.number().int().positive();
+
 export const storedNotificationSchema = z.object({
-  id: z.number().int(),
+  id: notificationIdSchema,
   channelId: z.string(),
   channelName: z.string(),
   title: z.string(),
   message: z.string(),
   url: linkUrlSchema.nullable(),
+  // The message this one replies to, or the ask it answers. Null once that message is deleted.
+  replyTo: notificationIdSchema.nullable(),
+  action: actionSchema.nullable(),
   createdAt: timestampSchema,
 });
 export type StoredNotification = z.infer<typeof storedNotificationSchema>;
 
-export const notificationResponseSchema = z.object({ notification: storedNotificationSchema });
+// A stored notification before it has an id. Its channel's name comes from the channel.
+export type NotificationFields = Omit<StoredNotification, 'id' | 'channelName'>;
+
+// An ask comes with its answer, if it has one. Anything else has none.
+export const notificationResponseSchema = z.object({
+  notification: storedNotificationSchema,
+  answer: storedNotificationSchema.nullable(),
+});
+export type NotificationResponse = z.infer<typeof notificationResponseSchema>;
+
+export const answerResponseSchema = z.object({ answer: storedNotificationSchema });
 
 export const notificationPageSchema = z.object({
   items: z.array(storedNotificationSchema),
@@ -134,6 +219,8 @@ export const sendBodySchema = z.object({
   title: z.string().trim().min(1).max(LIMITS.title).optional(),
   message: z.string().trim().min(1).max(LIMITS.message),
   url: linkUrlSchema.max(LIMITS.url).optional(),
+  replyTo: notificationIdSchema.optional(),
+  ask: askBodySchema.optional(),
 });
 export type SendBody = z.infer<typeof sendBodySchema>;
 

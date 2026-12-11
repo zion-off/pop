@@ -13,8 +13,7 @@ sendRoutes.post(
   limitMessageBody,
   validate('json', sendBodySchema),
   async (c) => {
-    const { title, message, url } = c.req.valid('json');
-    const result = await c.var.container.notifications.send(c.var.apiKey, { title, message, url });
+    const result = await c.var.container.notifications.send(c.var.apiKey, c.req.valid('json'));
     return c.json(result, 201);
   },
 );

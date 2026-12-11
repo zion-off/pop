@@ -1,20 +1,25 @@
+import { askAction, tapLink } from '../../shared/ask.ts';
 import { LIMITS } from '../../shared/limits.ts';
 import type {
   MessagePage,
   MessageQuery,
   NotificationPage,
+  SendBody,
   StoredNotification,
 } from '../../shared/schemas.ts';
 import { HttpError } from '../errors.ts';
 import type { AuthenticatedKey } from '../repositories/apiKeys.ts';
 import type { ChannelRef } from '../repositories/channels.ts';
-import type { NotificationQuery, NotificationRepository } from '../repositories/notifications.ts';
+import type {
+  NewNotification,
+  NotificationQuery,
+  NotificationRepository,
+} from '../repositories/notifications.ts';
 import type { SettingsRepository } from '../repositories/settings.ts';
 import type { PushPayload } from '../../shared/push.ts';
 import type { MessageBroadcaster } from './hub.ts';
 import type { PushSender } from './push.ts';
 
-export type SendInput = { title: string | undefined; message: string; url: string | undefined };
 export type SendResult = { id: number; delivered: number };
 
 // Whether a message is pushed, and to whom: every device, or every device but one.
@@ -28,13 +33,26 @@ function pushPolicy(pushEnabled: boolean, exceptEndpoint?: string): PushPolicy {
 
 // What a push says about a stored notification. A missing link is left out rather than sent as null.
 function pushPayloadFor(notification: StoredNotification): PushPayload {
+  const url = tapLink(notification);
   return {
     title: notification.title,
     message: notification.message,
     channel: notification.channelName,
     channelId: notification.channelId,
     notificationId: notification.id,
-    ...(notification.url === null ? {} : { url: notification.url }),
+    ...(url === null ? {} : { url }),
+  };
+}
+
+function sentMessage(channel: ChannelRef, input: SendBody, now: number): NewNotification {
+  return {
+    channelId: channel.channelId,
+    title: input.title ?? channel.channelName,
+    message: input.message,
+    url: input.url ?? null,
+    replyTo: input.replyTo ?? null,
+    action: input.ask === undefined ? null : askAction(input.ask, now),
+    createdAt: now,
   };
 }
 
@@ -63,14 +81,14 @@ export class NotificationService {
     this.channels = channels;
   }
 
-  async send(channel: AuthenticatedKey, input: SendInput): Promise<SendResult> {
+  async send(channel: AuthenticatedKey, input: SendBody): Promise<SendResult> {
     return this.publish(channel, input, pushPolicy(channel.pushEnabled));
   }
 
   // Pushes to every device but the sender's own, which is already showing the message.
   async sendFromApp(
     channelId: string,
-    input: SendInput,
+    input: SendBody,
     senderEndpoint?: string,
   ): Promise<SendResult> {
     const channel = await this.channels.findRef(channelId);
@@ -80,16 +98,10 @@ export class NotificationService {
 
   private async publish(
     channel: ChannelRef,
-    input: SendInput,
+    input: SendBody,
     policy: PushPolicy,
   ): Promise<SendResult> {
-    const fields = {
-      channelId: channel.channelId,
-      title: input.title ?? channel.channelName,
-      message: input.message,
-      url: input.url ?? null,
-      createdAt: Date.now(),
-    };
+    const fields = sentMessage(channel, input, Date.now());
     const id = await this.notifications.insert(fields);
     if (id === null) throw new HttpError(404, 'Channel not found');
     const stored: StoredNotification = { id, channelName: channel.channelName, ...fields };
