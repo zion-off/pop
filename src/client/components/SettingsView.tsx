@@ -4,11 +4,12 @@ import { configLoader, passkeysLoader, useAction, useResource } from '../hooks.t
 import { formatTime } from '../lib/format.ts';
 import { registerPasskey } from '../lib/passkeys.ts';
 import { COLOR_MODES, useColorMode, type ColorMode } from '../lib/theme.ts';
-import { toast } from '@/components/liquid-glass/glass-toast';
 import { RetentionInput } from './RetentionInput.tsx';
 import { SwipeableRow } from './SwipeableRow.tsx';
 import {
   Button,
+  ConfirmableLabel,
+  ConfirmationStatus,
   ErrorBanner,
   GroupSection,
   InlineLoadFailure,
@@ -19,6 +20,7 @@ import {
   useConfirm,
 } from './ui.tsx';
 import { Screen } from './Screen.tsx';
+import { useConfirmation } from './useConfirmation.ts';
 import { usePush } from './usePush.ts';
 
 const COLOR_MODE_LABELS: Record<ColorMode, string> = {
@@ -35,10 +37,11 @@ const COLOR_MODE_OPTIONS = COLOR_MODES.map((value) => ({
 function PushSection() {
   const push = usePush();
   const test = useAction();
+  const tested = useConfirmation();
   const sendTest = () =>
     void test.run(async () => {
       await push.sendTest();
-      toast.success('Test notification sent');
+      tested.confirm();
     });
   const toggleable = push.status === 'on' || push.status === 'off';
 
@@ -71,8 +74,13 @@ function PushSection() {
         <div className="border-t border-hairline py-3">
           <div className="flex justify-end">
             <Button loading={test.pending} onClick={sendTest}>
-              Send Test Notification
+              <ConfirmableLabel
+                label="Send Test Notification"
+                confirmedLabel="Sent"
+                confirmed={tested.confirmed}
+              />
             </Button>
+            <ConfirmationStatus message={tested.confirmed ? 'Test notification sent' : null} />
           </div>
         </div>
       )}

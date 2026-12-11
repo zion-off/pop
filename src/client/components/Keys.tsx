@@ -3,9 +3,9 @@ import { api } from '../api.ts';
 import type { Channel } from '../../shared/schemas.ts';
 import { useAction } from '../hooks.ts';
 import { formatTime } from '../lib/format.ts';
-import { ChevronDownIcon, ChevronRightIcon, DocumentOnDocumentIcon } from './icons.tsx';
+import { CopyButton } from './CopyButton.tsx';
+import { ChevronDownIcon, ChevronRightIcon } from './icons.tsx';
 import { SwipeableRow } from './SwipeableRow.tsx';
-import { toast } from '@/components/liquid-glass/glass-toast';
 import { Button, ErrorBanner, GroupSection, StatusDot, useConfirm } from './ui.tsx';
 import { Screen } from './Screen.tsx';
 
@@ -27,14 +27,7 @@ export function RevealedKeyPage({
   revealed: RevealedKey;
   onDismiss: () => void;
 }) {
-  const action = useAction();
   const example = curlExample(revealed.key);
-
-  const copy = (what: string, text: string) =>
-    void action.run(async () => {
-      await navigator.clipboard.writeText(text);
-      toast.success(`${what} copied`);
-    });
 
   return (
     <Screen
@@ -60,16 +53,7 @@ export function RevealedKeyPage({
 
       <GroupSection
         title="API key"
-        headerAction={
-          <Button
-            variant="ghost"
-            iconOnly
-            aria-label="Copy key"
-            onClick={() => copy('Key', revealed.key)}
-          >
-            <DocumentOnDocumentIcon size={18} />
-          </Button>
-        }
+        headerAction={<CopyButton label="Copy key" text={revealed.key} size={18} />}
       >
         <div className="-mx-4 overflow-x-auto border-b border-hairline px-4 py-3.5">
           <code className="block w-max font-mono text-[14px] whitespace-nowrap select-all text-ink">
@@ -80,16 +64,7 @@ export function RevealedKeyPage({
 
       <GroupSection
         title="Example"
-        headerAction={
-          <Button
-            variant="ghost"
-            iconOnly
-            aria-label="Copy example"
-            onClick={() => copy('Example', example)}
-          >
-            <DocumentOnDocumentIcon size={18} />
-          </Button>
-        }
+        headerAction={<CopyButton label="Copy example" text={example} size={18} />}
       >
         <div className="-mx-4 overflow-x-auto border-b border-hairline px-4 py-3.5">
           <pre className="w-max font-mono text-[13px] leading-relaxed text-ink-secondary">
@@ -97,8 +72,6 @@ export function RevealedKeyPage({
           </pre>
         </div>
       </GroupSection>
-
-      <ErrorBanner message={action.error} />
     </Screen>
   );
 }

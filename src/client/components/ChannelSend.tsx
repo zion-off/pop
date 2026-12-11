@@ -1,17 +1,19 @@
 import { useState, type FormEvent } from 'react';
-import { toast } from '@/components/liquid-glass/glass-toast';
 import { api } from '../api.ts';
 import { useAction } from '../hooks.ts';
 import { LIMITS } from '../../shared/limits.ts';
 import { currentPushEndpoint } from '../lib/push.ts';
 import {
   Button,
+  ConfirmableLabel,
+  ConfirmationStatus,
   ErrorBanner,
   FieldInput,
   FieldTextarea,
   GroupSection,
   SkeletonBar,
 } from './ui.tsx';
+import { useConfirmation } from './useConfirmation.ts';
 
 const SECTION_TITLE = 'Send a message';
 const PILL = 9999;
@@ -27,6 +29,7 @@ export function ChannelSend({ channelId, initialTitle = '', onSent }: Props) {
   const [title, setTitle] = useState(initialTitle);
   const [message, setMessage] = useState('');
   const action = useAction();
+  const sent = useConfirmation();
   const body = message.trim();
 
   const send = () => {
@@ -40,7 +43,7 @@ export function ChannelSend({ channelId, initialTitle = '', onSent }: Props) {
       );
       setTitle(initialTitle);
       setMessage('');
-      toast.success('Message sent');
+      sent.confirm();
       onSent?.();
     });
   };
@@ -73,11 +76,13 @@ export function ChannelSend({ channelId, initialTitle = '', onSent }: Props) {
           type="submit"
           variant="primary"
           loading={action.pending}
-          disabled={body === ''}
+          // The cleared form would otherwise dim the confirmation.
+          disabled={body === '' && !sent.confirmed}
           className="justify-self-end"
         >
-          Send
+          <ConfirmableLabel label="Send" confirmedLabel="Sent" confirmed={sent.confirmed} />
         </Button>
+        <ConfirmationStatus message={sent.confirmed ? 'Message sent' : null} />
         <ErrorBanner message={action.error} />
       </form>
     </GroupSection>

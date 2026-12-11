@@ -3,8 +3,9 @@ import { retentionDaysSchema } from '../../shared/schemas.ts';
 import { useAction } from '../hooks.ts';
 import { Field, FieldLabel } from '@ui-sdk/react/field';
 import { GlassInput } from '@/components/liquid-glass/glass-input';
-import { toast } from '@/components/liquid-glass/glass-toast';
-import { ErrorBanner } from './ui.tsx';
+import { CheckmarkIcon } from './icons.tsx';
+import { ConfirmationStatus, ErrorBanner } from './ui.tsx';
+import { useConfirmation } from './useConfirmation.ts';
 
 type Props = {
   label: string;
@@ -26,24 +27,25 @@ function parseDraft(draft: string, allowDefault: boolean): number | null | undef
 export function RetentionInput({ label, value, allowDefault, defaultDays, onSave }: Props) {
   const [draft, setDraft] = useState(value === null ? '' : String(value));
   const action = useAction();
+  const saved = useConfirmation();
   const parsed = parseDraft(draft, allowDefault);
   const validationError = parsed === undefined ? 'Enter a whole number of days from 1.' : undefined;
 
-  const saved = useRef(value);
-  const latest = useRef({ parsed, onSave, run: action.run });
-  latest.current = { parsed, onSave, run: action.run };
+  const savedDays = useRef(value);
+  const latest = useRef({ parsed, onSave, run: action.run, confirm: saved.confirm });
+  latest.current = { parsed, onSave, run: action.run, confirm: saved.confirm };
 
   const flush = useCallback(() => {
-    const { parsed: days, onSave: save, run } = latest.current;
-    if (days === undefined || days === saved.current) return;
-    const previous = saved.current;
-    saved.current = days;
+    const { parsed: days, onSave: save, run, confirm } = latest.current;
+    if (days === undefined || days === savedDays.current) return;
+    const previous = savedDays.current;
+    savedDays.current = days;
     void run(async () => {
       try {
         await save(days);
-        toast.success('Retention saved');
+        confirm();
       } catch (failure) {
-        saved.current = previous;
+        savedDays.current = previous;
         throw failure;
       }
     });
@@ -81,7 +83,14 @@ export function RetentionInput({ label, value, allowDefault, defaultDays, onSave
           onValueChange={setDraft}
           onBlur={flush}
           clearable={false}
-          end={<span className="text-[14px] text-ink-secondary">days</span>}
+          end={
+            // The unit turns into a checkmark for a moment once the value is saved.
+            saved.confirmed ? (
+              <CheckmarkIcon size={16} className="text-ink-secondary" />
+            ) : (
+              <span className="text-[14px] text-ink-secondary">days</span>
+            )
+          }
           className="w-28 bg-surface-subtle text-ink"
         />
       </Field>
@@ -90,6 +99,7 @@ export function RetentionInput({ label, value, allowDefault, defaultDays, onSave
           {validationError}
         </p>
       )}
+      <ConfirmationStatus message={saved.confirmed ? 'Retention saved' : null} />
       <ErrorBanner message={action.error} />
     </form>
   );

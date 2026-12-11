@@ -6,6 +6,7 @@ import { GlassTabs } from '@/components/liquid-glass/glass-tabs';
 import { GlassButton } from '@/components/liquid-glass/glass-button';
 import { toast } from '@/components/liquid-glass/glass-toast';
 import {
+  CheckmarkIcon,
   ChevronBackwardIcon,
   ExclamationmarkTriangleIcon,
   EyeIcon,
@@ -234,6 +235,34 @@ export function ErrorBanner({ message }: { message: string | null }) {
     return () => toast.dismiss(id);
   }, [message]);
   return null;
+}
+
+// A button's label, which turns into a checkmark and `confirmedLabel` (like "Sent") for a moment.
+export function ConfirmableLabel({
+  label,
+  confirmedLabel,
+  confirmed,
+}: {
+  label: string;
+  confirmedLabel: string;
+  confirmed: boolean;
+}) {
+  if (!confirmed) return label;
+  return (
+    <>
+      <CheckmarkIcon />
+      {confirmedLabel}
+    </>
+  );
+}
+
+// Tells screen readers that an action worked, for a confirmation that is only visual.
+export function ConfirmationStatus({ message }: { message: string | null }) {
+  return (
+    <span role="status" className="sr-only">
+      {message ?? ''}
+    </span>
+  );
 }
 
 export function InfoBanner({ message }: { message: string | null }) {

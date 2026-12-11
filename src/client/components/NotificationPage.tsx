@@ -12,6 +12,7 @@ import { dismissFromTray } from '../lib/tray.ts';
 import { LIMITS } from '../../shared/limits.ts';
 import type { StoredNotification } from '../../shared/schemas.ts';
 import { ChannelSend, ChannelSendSkeleton } from './ChannelSend.tsx';
+import { CopyButton } from './CopyButton.tsx';
 import { LinkIcon, TrashIcon } from './icons.tsx';
 import { ExternalLink, LinkedText } from './LinkedText.tsx';
 import { Screen } from './Screen.tsx';
@@ -123,6 +124,30 @@ function headerTitle(
   return resource.error === null ? null : 'Notification';
 }
 
+type ActionsProps = { notification: StoredNotification | null; onDelete: () => void };
+
+// Disabled until the notification has loaded.
+function NotificationActions({ notification, onDelete }: ActionsProps) {
+  return (
+    <div className="flex items-center gap-2">
+      <CopyButton
+        label="Copy message"
+        text={notification?.message ?? ''}
+        disabled={notification === null}
+      />
+      <Button
+        variant="ghost"
+        iconOnly
+        aria-label="Delete notification"
+        disabled={notification === null}
+        onClick={onDelete}
+      >
+        <TrashIcon size={20} />
+      </Button>
+    </div>
+  );
+}
+
 // One notification, opened from the list or the lock screen, with a form to reply in its channel.
 export function NotificationPage({ id }: { id: number }) {
   const loader = useMemo(() => createResourceLoader(() => api.notification(id)), [id]);
@@ -157,17 +182,7 @@ export function NotificationPage({ id }: { id: number }) {
           title={headerTitle(resource, notification)}
           backLabel="Back to notifications"
           onBack={closeNotification}
-          action={
-            <Button
-              variant="ghost"
-              iconOnly
-              aria-label="Delete notification"
-              disabled={notification === null}
-              onClick={remove}
-            >
-              <TrashIcon size={20} />
-            </Button>
-          }
+          action={<NotificationActions notification={notification} onDelete={remove} />}
         />
       }
     >
