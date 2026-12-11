@@ -49,6 +49,10 @@ export class ApiKeyService {
     return this.keys.findActiveByHash(await sha256Hex(token));
   }
 
+  listByChannel(channelId: string): Promise<ApiKey[]> {
+    return this.keys.listByChannel(channelId);
+  }
+
   async groupedByChannel(): Promise<Map<string, ApiKey[]>> {
     const grouped = new Map<string, ApiKey[]>();
     for (const { channelId, ...key } of await this.keys.list()) {

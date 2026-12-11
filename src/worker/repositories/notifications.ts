@@ -90,24 +90,32 @@ export class NotificationRepository {
   // caller can tell if there is more.
   page(query: NotificationQuery): Promise<StoredNotification[]> {
     const order = query.after === null ? 'DESC' : 'ASC';
+    const filters: string[] = [];
+    const params: unknown[] = [];
+
+    if (query.channelId !== null) {
+      filters.push('n.channel_id = ?');
+      params.push(query.channelId);
+    }
+    if (query.before !== null) {
+      filters.push('n.id < ?');
+      params.push(query.before);
+    }
+    if (query.after !== null) {
+      filters.push('n.id > ?');
+      params.push(query.after);
+    }
+    filters.push(notExpired('?', '?'));
+    params.push(query.now, query.defaultRetentionDays, query.limit + 1);
+
     return queryAll(
       this.db
         .prepare(
           `${SELECT_STORED}
-           WHERE (?1 IS NULL OR n.channel_id = ?1)
-             AND (?2 IS NULL OR n.id < ?2)
-             AND (?3 IS NULL OR n.id > ?3)
-             AND ${notExpired('?4', '?5')}
-           ORDER BY n.id ${order} LIMIT ?6`,
+           WHERE ${filters.join(' AND ')}
+           ORDER BY n.id ${order} LIMIT ?`,
         )
-        .bind(
-          query.channelId,
-          query.before,
-          query.after,
-          query.now,
-          query.defaultRetentionDays,
-          query.limit + 1,
-        ),
+        .bind(...params),
       storedRowSchema,
     );
   }

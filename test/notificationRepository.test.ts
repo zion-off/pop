@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it, mock } from 'node:test';
+import { MS_PER_DAY } from '../src/shared/limits.ts';
 import type { Action } from '../src/shared/schemas.ts';
+import { ApiKeyRepository } from '../src/worker/repositories/apiKeys.ts';
 import {
   NotificationRepository,
   type NewNotification,
 } from '../src/worker/repositories/notifications.ts';
+import { SettingsRepository } from '../src/worker/repositories/settings.ts';
 import { sqliteD1 } from './support/sqlite-d1.ts';
 
 const NOW = 1_000_000;
@@ -135,5 +138,116 @@ describe('NotificationRepository on SQLite', () => {
     const askId = await repository.insert(message({ action: ASK }));
     await repository.insert(message({ replyTo: askId }));
     assert.equal(await repository.findAnswer(askId ?? 0, NOW, RETENTION_DAYS), null);
+  });
+
+  it('pages with optional channel, before, and after filters and excludes expired rows', async () => {
+    const expiredAt = NOW - (RETENTION_DAYS + 1) * MS_PER_DAY;
+    await repository.insert(message({ channelId: 'c1', message: 'old', createdAt: expiredAt }));
+    const id1 = await repository.insert(message({ channelId: 'c1', message: 'one' }));
+    const id2 = await repository.insert(message({ channelId: 'c2', message: 'two' }));
+    const id3 = await repository.insert(message({ channelId: 'c1', message: 'three' }));
+    const id4 = await repository.insert(message({ channelId: 'c1', message: 'four' }));
+
+    const all = await repository.page({
+      channelId: null,
+      before: null,
+      after: null,
+      limit: 10,
+      now: NOW,
+      defaultRetentionDays: RETENTION_DAYS,
+    });
+    assert.deepEqual(
+      all.map((row) => row.id),
+      [id4, id3, id2, id1],
+    );
+
+    const channelBefore = await repository.page({
+      channelId: 'c1',
+      before: id4,
+      after: null,
+      limit: 1,
+      now: NOW,
+      defaultRetentionDays: RETENTION_DAYS,
+    });
+    assert.deepEqual(
+      channelBefore.map((row) => row.id),
+      [id3, id1],
+    );
+
+    const channelAfter = await repository.page({
+      channelId: 'c1',
+      before: null,
+      after: id1,
+      limit: 10,
+      now: NOW,
+      defaultRetentionDays: RETENTION_DAYS,
+    });
+    assert.deepEqual(
+      channelAfter.map((row) => row.id),
+      [id3, id4],
+    );
+  });
+});
+
+describe('ApiKeyRepository.listByChannel on SQLite', () => {
+  it('returns only keys belonging to the requested channel', async () => {
+    mock.method(console, 'log', () => {});
+    const keys = new ApiKeyRepository(await freshDatabase());
+    await keys.insert({ id: 'k1', channelId: 'c1', keyHash: 'h1', hint: '1111', createdAt: 1 });
+    await keys.insert({ id: 'k2', channelId: 'c2', keyHash: 'h2', hint: '2222', createdAt: 2 });
+    await keys.insert({ id: 'k3', channelId: 'c1', keyHash: 'h3', hint: '3333', createdAt: 3 });
+
+    assert.deepEqual(
+      (await keys.listByChannel('c1')).map((k) => k.id),
+      ['k1', 'k3'],
+    );
+  });
+});
+
+describe('SettingsRepository cache', () => {
+  it('memoizes defaultRetentionDays per instance and updates on write', async () => {
+    mock.method(console, 'log', () => {});
+    const base = await freshDatabase();
+    let reads = 0;
+    const db = {
+      prepare(sql: string) {
+        if (sql.startsWith('SELECT value FROM settings')) reads += 1;
+        return base.prepare(sql);
+      },
+    } as unknown as D1Database;
+
+    const settings = new SettingsRepository(db);
+    assert.deepEqual(
+      await Promise.all([settings.getDefaultRetentionDays(), settings.getDefaultRetentionDays()]),
+      [30, 30],
+    );
+    assert.equal(reads, 1);
+
+    await settings.setDefaultRetentionDays(14);
+    assert.equal(await settings.getDefaultRetentionDays(), 14);
+    assert.equal(reads, 1);
+  });
+
+  it('clears the cached promise after a read failure so the next call retries', async () => {
+    let attempts = 0;
+    const db = {
+      prepare() {
+        return {
+          bind() {
+            return this;
+          },
+          async first() {
+            attempts += 1;
+            if (attempts === 1) throw new Error('d1 timeout');
+            return { value: '7' };
+          },
+        };
+      },
+    } as unknown as D1Database;
+
+    const settings = new SettingsRepository(db);
+    await assert.rejects(settings.getDefaultRetentionDays(), /d1 timeout/);
+    assert.equal(await settings.getDefaultRetentionDays(), 7);
+    assert.equal(attempts, 2);
   });
 });

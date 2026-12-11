@@ -84,6 +84,12 @@ const MIGRATIONS: readonly Migration[] = [
         WHERE action ->> '$.type' = 'answer'`,
     ],
   },
+  {
+    id: 5,
+    statements: [
+      'CREATE INDEX IF NOT EXISTS notifications_channel_created ON notifications (channel_id, created_at)',
+    ],
+  },
 ];
 
 const appliedSchema = z.object({ id: z.number().int() });

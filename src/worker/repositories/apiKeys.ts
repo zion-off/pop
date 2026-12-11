@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { apiKeySchema } from '../../shared/schemas.ts';
+import { apiKeySchema, type ApiKey } from '../../shared/schemas.ts';
 import { execute, queryAll, queryFirst } from '../db/query.ts';
 
 export type NewApiKey = {
@@ -51,6 +51,18 @@ export class ApiKeyRepository {
          FROM api_keys ORDER BY created_at`,
       ),
       listedKeySchema,
+    );
+  }
+
+  listByChannel(channelId: string): Promise<ApiKey[]> {
+    return queryAll(
+      this.db
+        .prepare(
+          `SELECT id, hint, created_at AS createdAt, revoked_at AS revokedAt
+           FROM api_keys WHERE channel_id = ? ORDER BY created_at`,
+        )
+        .bind(channelId),
+      apiKeySchema,
     );
   }
 

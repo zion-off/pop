@@ -18,6 +18,15 @@ export type ChannelSettings = {
   pushEnabled: boolean;
 };
 
+const channelSettingsSchema = z.object({
+  name: z.string(),
+  retentionDays: z.number().int().nullable(),
+  pushEnabled: z
+    .number()
+    .int()
+    .transform((flag) => flag === 1),
+});
+
 export type NewChannel = {
   id: string;
   name: string;
@@ -80,6 +89,17 @@ export class ChannelRepository {
         )
         .bind(id),
       channelRefSchema,
+    );
+  }
+
+  findSettings(id: string): Promise<ChannelSettings | null> {
+    return queryFirst(
+      this.db
+        .prepare(
+          'SELECT name, retention_days AS retentionDays, push_enabled AS pushEnabled FROM channels WHERE id = ?',
+        )
+        .bind(id),
+      channelSettingsSchema,
     );
   }
 

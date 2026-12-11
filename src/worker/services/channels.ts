@@ -48,7 +48,8 @@ export class ChannelService {
   }
 
   async update(id: string, changes: UpdateChannelBody): Promise<Channel> {
-    const current = await this.get(id);
+    const current = await this.channels.findSettings(id);
+    if (current === null) throw new HttpError(404, 'Channel not found');
     const settings = {
       name: changes.name ?? current.name,
       retentionDays:
@@ -68,7 +69,9 @@ export class ChannelService {
   }
 
   async createKey(channelId: string): Promise<IssuedKey> {
-    await this.get(channelId);
+    if ((await this.channels.findRef(channelId)) === null) {
+      throw new HttpError(404, 'Channel not found');
+    }
     return this.keys.issue(channelId);
   }
 
@@ -77,9 +80,11 @@ export class ChannelService {
   }
 
   private async get(id: string): Promise<Channel> {
-    const row = await this.channels.find(id, await this.retentionContext());
+    const [row, keys] = await Promise.all([
+      this.retentionContext().then((context) => this.channels.find(id, context)),
+      this.keys.listByChannel(id),
+    ]);
     if (row === null) throw new HttpError(404, 'Channel not found');
-    const keys = await this.keys.groupedByChannel();
-    return { ...row, keys: keys.get(id) ?? [] };
+    return { ...row, keys };
   }
 }

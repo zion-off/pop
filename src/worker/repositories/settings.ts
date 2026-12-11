@@ -11,19 +11,18 @@ const settingSchema = z.object({ value: z.coerce.number().pipe(retentionDaysSche
 
 export class SettingsRepository {
   private readonly db: D1Database;
+  private defaultRetentionDays: Promise<number> | undefined;
 
   constructor(db: D1Database) {
     this.db = db;
   }
 
-  async getDefaultRetentionDays(): Promise<number> {
-    const row = await queryFirst(
-      this.db
-        .prepare('SELECT value FROM settings WHERE key = ?')
-        .bind(SETTING_KEYS.defaultRetentionDays),
-      settingSchema,
-    );
-    return row?.value ?? DEFAULT_RETENTION_DAYS;
+  getDefaultRetentionDays(): Promise<number> {
+    this.defaultRetentionDays ??= this.loadDefaultRetentionDays().catch((error: unknown) => {
+      this.defaultRetentionDays = undefined;
+      throw error;
+    });
+    return this.defaultRetentionDays;
   }
 
   async setDefaultRetentionDays(days: number): Promise<void> {
@@ -35,5 +34,16 @@ export class SettingsRepository {
         )
         .bind(SETTING_KEYS.defaultRetentionDays, String(days)),
     );
+    this.defaultRetentionDays = Promise.resolve(days);
+  }
+
+  private async loadDefaultRetentionDays(): Promise<number> {
+    const row = await queryFirst(
+      this.db
+        .prepare('SELECT value FROM settings WHERE key = ?')
+        .bind(SETTING_KEYS.defaultRetentionDays),
+      settingSchema,
+    );
+    return row?.value ?? DEFAULT_RETENTION_DAYS;
   }
 }
