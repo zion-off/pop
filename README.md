@@ -10,9 +10,9 @@
 pop sends messages from your agents, scripts, and tools to you.
 
 ```sh
-pop send -c deploys "release 1.4 is live"    # from a script, a CI job or an agent
-pop logs -c deploys -f                       # on any machine, to watch the channel
-pop ask -c agent -o Ship -o Wait "Deploy?"   # wait for your answer, then print it
+pop send --channel deploys "release 1.4 is live"                # from a script, a CI job or an agent
+pop logs --channel deploys --follow                             # on any machine, to watch the channel
+pop ask --channel agent --option Ship --option Wait "Deploy?"   # wait for your answer, then print it
 ```
 
 Messages go to a named channel. pop keeps them for a while, sends a push notification to your phone if you turn that on, and streams them live to anything watching the channel.
