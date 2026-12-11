@@ -9,8 +9,9 @@ import {
 } from '../hooks.ts';
 import { formatTime } from '../lib/format.ts';
 import { dismissFromTray } from '../lib/tray.ts';
-import { LIMITS } from '../../shared/limits.ts';
-import type { StoredNotification } from '../../shared/schemas.ts';
+import { isAsk, replyTitle } from '../../shared/ask.ts';
+import type { NotificationResponse, StoredNotification } from '../../shared/schemas.ts';
+import { AskCard } from './AskCard.tsx';
 import { ChannelSend, ChannelSendSkeleton } from './ChannelSend.tsx';
 import { CopyButton } from './CopyButton.tsx';
 import { LinkIcon, TrashIcon } from './icons.tsx';
@@ -19,12 +20,6 @@ import { Screen } from './Screen.tsx';
 import { Button, EmptyState, LoadFailure, SkeletonBar, SubpageHeader, useConfirm } from './ui.tsx';
 
 const NOT_FOUND = 404;
-const REPLY_PREFIX = 'Reply to: ';
-
-// Cut by character so an emoji is never split, and kept within the title limit.
-function replyTitle(title: string): string {
-  return Array.from(`${REPLY_PREFIX}${title}`).slice(0, LIMITS.title).join('');
-}
 
 // Mirrors NotificationBody: each bar sits in a box the height of its line of text (a 25px title,
 // a 22.5px message line and an 18px time). Most messages are one line, so it shows one.
@@ -89,22 +84,44 @@ function NotFound({ onBack }: { onBack: () => void }) {
 }
 
 type ContentProps = {
-  resource: Resource<StoredNotification>;
-  notification: StoredNotification | null;
+  resource: Resource<NotificationResponse>;
+  view: NotificationResponse | null;
   onBack: () => void;
 };
 
+// An ask is answered on its card. Anything else gets a form to reply in its channel.
+function ReplyOrAnswer({ view, onStale }: { view: NotificationResponse; onStale: () => void }) {
+  const { notification, answer } = view;
+  if (isAsk(notification)) {
+    return (
+      <AskCard
+        askId={notification.id}
+        ask={notification.action}
+        answer={answer}
+        onStale={onStale}
+      />
+    );
+  }
+  return (
+    <ChannelSend
+      channelId={notification.channelId}
+      initialTitle={replyTitle(notification.title)}
+      replyTo={notification.id}
+    />
+  );
+}
+
 // A refresh keeps the loaded notification on screen, so a half-written reply survives it.
-function NotificationContent({ resource, notification, onBack }: ContentProps) {
+function NotificationContent({ resource, view, onBack }: ContentProps) {
   if (resource.errorStatus === NOT_FOUND) return <NotFound onBack={onBack} />;
-  if (notification !== null) {
+  if (view !== null) {
     return (
       <>
-        <NotificationBody notification={notification} />
-        <ChannelSend
-          channelId={notification.channelId}
-          initialTitle={replyTitle(notification.title)}
-        />
+        <NotificationBody notification={view.notification} />
+        {/* Full width on a phone, and no wider than a phone's on larger screens. */}
+        <div className="w-full sm:max-w-md">
+          <ReplyOrAnswer view={view} onStale={resource.reload} />
+        </div>
       </>
     );
   }
@@ -117,7 +134,7 @@ function NotificationContent({ resource, notification, onBack }: ContentProps) {
 // The channel's name once loaded, a skeleton bar on the first load, and a plain label once it
 // has failed. A retry keeps the label, since the body keeps showing the failure until it works.
 function headerTitle(
-  resource: Resource<StoredNotification>,
+  resource: Resource<NotificationResponse>,
   notification: StoredNotification | null,
 ): string | null {
   if (notification !== null) return notification.channelName;
@@ -148,12 +165,13 @@ function NotificationActions({ notification, onDelete }: ActionsProps) {
   );
 }
 
-// One notification, opened from the list or the lock screen, with a form to reply in its channel.
+// One notification, opened from the list or the lock screen, with a form to reply or answer.
 export function NotificationPage({ id }: { id: number }) {
   const loader = useMemo(() => createResourceLoader(() => api.notification(id)), [id]);
   const resource = useResource(loader);
   // A notification deleted elsewhere stays in the resource after the failed reload.
-  const notification = resource.errorStatus === NOT_FOUND ? null : resource.data;
+  const view = resource.errorStatus === NOT_FOUND ? null : resource.data;
+  const notification = view?.notification ?? null;
   const confirm = useConfirm();
 
   // Once it is open here, its system notification has been seen.
@@ -187,11 +205,7 @@ export function NotificationPage({ id }: { id: number }) {
       }
     >
       {confirm.dialog}
-      <NotificationContent
-        resource={resource}
-        notification={notification}
-        onBack={closeNotification}
-      />
+      <NotificationContent resource={resource} view={view} onBack={closeNotification} />
     </Screen>
   );
 }

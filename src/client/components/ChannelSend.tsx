@@ -22,10 +22,12 @@ type Props = {
   channelId: string;
   // The title the form starts with and returns to after each send.
   initialTitle?: string;
+  // The message each send replies to.
+  replyTo?: number;
   onSent?: () => void;
 };
 
-export function ChannelSend({ channelId, initialTitle = '', onSent }: Props) {
+export function ChannelSend({ channelId, initialTitle = '', replyTo, onSent }: Props) {
   const [title, setTitle] = useState(initialTitle);
   const [message, setMessage] = useState('');
   const action = useAction();
@@ -38,7 +40,7 @@ export function ChannelSend({ channelId, initialTitle = '', onSent }: Props) {
     void action.run(async () => {
       await api.sendMessage(
         channelId,
-        { title: heading === '' ? undefined : heading, message: body },
+        { title: heading === '' ? undefined : heading, message: body, replyTo },
         await currentPushEndpoint(),
       );
       setTitle(initialTitle);
@@ -78,7 +80,8 @@ export function ChannelSend({ channelId, initialTitle = '', onSent }: Props) {
           loading={action.pending}
           // The cleared form would otherwise dim the confirmation.
           disabled={body === '' && !sent.confirmed}
-          className="justify-self-end"
+          size="lg"
+          className="w-full"
         >
           <ConfirmableLabel label="Send" confirmedLabel="Sent" confirmed={sent.confirmed} />
         </Button>
@@ -97,7 +100,7 @@ const DROPLET_GAP = FIELD_HEIGHT / 4;
 // - title field: FieldInput's `size="lg"`, 48px tall (glass-input.tsx `sizes.lg`)
 // - clear button: a droplet as tall as the field, 0.25 of it away (glass-layer.tsx `DROPLET_GAP`)
 // - message: 96px tall with 24px corners (glass-textarea.tsx `min-h-24`, `rounded-[24px]`)
-// - Send: a 40px pill (glass-button.tsx `md`)
+// - Send: a full-width 48px pill (glass-button.tsx `lg`)
 export function ChannelSendSkeleton({ prefilledTitle }: { prefilledTitle: boolean }) {
   return (
     <div aria-hidden="true">
@@ -112,9 +115,7 @@ export function ChannelSendSkeleton({ prefilledTitle }: { prefilledTitle: boolea
             )}
           </div>
           <SkeletonBar width="100%" height={96} radius={24} />
-          <div className="justify-self-end">
-            <SkeletonBar width="4.5rem" height={40} radius={PILL} />
-          </div>
+          <SkeletonBar width="100%" height={FIELD_HEIGHT} radius={PILL} />
         </div>
       </GroupSection>
     </div>

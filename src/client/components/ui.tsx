@@ -23,13 +23,15 @@ import {
   GlassDialogTitle,
 } from '@/components/liquid-glass/glass-dialog';
 
-type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'destructive';
+type ButtonVariant = 'primary' | 'secondary' | 'tinted' | 'ghost' | 'destructive';
 type ButtonSize = 'sm' | 'base' | 'lg';
 
 // Panels are flat, so every button is tinted glass: clear glass would read as a grey pill.
 const BUTTON_TONE_CLASSES: Record<ButtonVariant, string> = {
   primary: 'bg-accent text-on-accent',
   secondary: 'bg-surface-subtle text-ink',
+  // A picked choice: set apart from the solid primary action.
+  tinted: 'bg-accent-tint text-accent',
   ghost: 'bg-surface-subtle text-ink',
   destructive: 'bg-danger text-on-accent',
 };

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { PUSH_ENDPOINT_HEADER } from '../shared/push.ts';
 import {
+  answerResponseSchema,
   appConfigSchema,
   appStateSchema,
   channelSchema,
@@ -14,6 +15,7 @@ import {
   passkeysResponseSchema,
   sendResponseSchema,
   testPushResponseSchema,
+  type AnswerBody,
   type PushSubscriptionInput,
   type SendBody,
   type UpdateChannelBody,
@@ -115,9 +117,10 @@ export const api = {
     if (before !== null) query.set('before', String(before));
     return call(notificationPageSchema, 'GET', `/notifications?${query}`);
   },
-  notification: (id: number) =>
-    call(notificationResponseSchema, 'GET', `/notifications/${id}`).then(
-      (response) => response.notification,
+  notification: (id: number) => call(notificationResponseSchema, 'GET', `/notifications/${id}`),
+  answer: (askId: number, body: AnswerBody) =>
+    call(answerResponseSchema, 'POST', `/notifications/${askId}/answer`, body).then(
+      (response) => response.answer,
     ),
   deleteNotification: (id: number) => call(okSchema, 'DELETE', `/notifications/${id}`),
 
