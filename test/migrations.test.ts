@@ -43,12 +43,16 @@ describe('ensureSchema', () => {
   it('applies only the migrations that are missing', async () => {
     const { db, batches } = fakeDb({ batchFails: false, appliedAfterFailure: [] });
     await (await freshModule()).ensureSchema(db);
-    assert.equal(batches.length, 1);
+    assert.equal(batches.length, 2);
     assert.match(batches[0]?.[0] ?? '', /ADD COLUMN push_enabled/);
+    assert.match(batches[1]?.[0] ?? '', /ADD COLUMN url/);
   });
 
   it('accepts a migration that another isolate applied first', async () => {
-    const { db } = fakeDb({ batchFails: true, appliedAfterFailure: [{ id: 1 }, { id: 2 }] });
+    const { db } = fakeDb({
+      batchFails: true,
+      appliedAfterFailure: [{ id: 1 }, { id: 2 }, { id: 3 }],
+    });
     await (await freshModule()).ensureSchema(db);
   });
 

@@ -12,6 +12,7 @@ export function LimitsSection() {
           ['Open streams per key', LIMITS.maxListenersPerKey],
           ['Message body', `${LIMITS.message} characters`],
           ['Title', `${LIMITS.title} characters`],
+          ['Link', `${LIMITS.url} characters`],
           ['Request body for send', '32 KB'],
           ['Push title and body', `${LIMITS.pushTitle} and ${LIMITS.pushMessage} characters`],
           ['Retention', `1 to ${LIMITS.maxRetentionDays} days per channel, 30 by default`],

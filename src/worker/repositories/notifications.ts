@@ -7,6 +7,7 @@ export type NewNotification = {
   channelId: string;
   title: string;
   message: string;
+  url: string | null;
   createdAt: number;
 };
 
@@ -23,7 +24,7 @@ const insertedSchema = z.object({ id: z.number().int() });
 
 // Rows shaped as StoredNotification. Callers add the WHERE clause.
 const SELECT_STORED = `SELECT n.id, n.channel_id AS channelId, c.name AS channelName, n.title,
-    n.message, n.created_at AS createdAt
+    n.message, n.url, n.created_at AS createdAt
   FROM notifications n JOIN channels c ON c.id = n.channel_id`;
 
 export class NotificationRepository {
@@ -39,12 +40,13 @@ export class NotificationRepository {
     const row = await queryFirst(
       this.db
         .prepare(
-          `INSERT INTO notifications (channel_id, title, message, created_at)
-           SELECT id, ?, ?, ? FROM channels WHERE id = ? RETURNING id`,
+          `INSERT INTO notifications (channel_id, title, message, url, created_at)
+           SELECT id, ?, ?, ?, ? FROM channels WHERE id = ? RETURNING id`,
         )
         .bind(
           notification.title,
           notification.message,
+          notification.url,
           notification.createdAt,
           notification.channelId,
         ),

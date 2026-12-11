@@ -32,8 +32,8 @@ export function OverviewSection() {
             [
               'Message',
               <>
-                An optional title (up to {LIMITS.title} characters, the channel name by default) and
-                a body (up to {LIMITS.message}).
+                An optional title (up to {LIMITS.title} characters, the channel name by default), a
+                body (up to {LIMITS.message}) and an optional link (up to {LIMITS.url}).
               </>,
             ],
             [

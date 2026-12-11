@@ -1,17 +1,23 @@
 import { z } from 'zod';
+import { linkUrlSchema } from './schemas.ts';
 
 export const pushPayloadSchema = z.object({
   title: z.string(),
   message: z.string(),
   channel: z.string(),
-  // Absent for pushes with no stored notification behind them, like the test push.
+  // The rest are absent for pushes with no stored notification behind them, like the test push.
   notificationId: z.number().int().positive().optional(),
+  channelId: z.string().optional(),
+  // Opened instead of the app when the notification is tapped.
+  url: linkUrlSchema.optional(),
 });
 export type PushPayload = z.infer<typeof pushPayloadSchema>;
 
-// Attached to a shown notification so a tap can open it.
-export const notificationDataSchema = z.object({
-  notificationId: z.number().int().positive().optional(),
+// Attached to a shown notification, so a tap can open it and the app can find it in the tray.
+export const notificationDataSchema = pushPayloadSchema.pick({
+  notificationId: true,
+  channelId: true,
+  url: true,
 });
 export type NotificationData = z.infer<typeof notificationDataSchema>;
 

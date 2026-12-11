@@ -21,6 +21,7 @@ function seed(scenario: Scenario): Store {
     ['deploys', 12],
     ['backups', 4],
     ['alerts', 7],
+    ['agent', 3],
   ].map(([name, notificationCount], index) => ({
     id: `ch_${index}`,
     name: String(name),
@@ -30,26 +31,55 @@ function seed(scenario: Scenario): Store {
     notificationCount: Number(notificationCount),
     keys: [{ id: `key_${index}`, hint: `…a${index}f3`, createdAt: now - 2 * DAY, revokedAt: null }],
   }));
-  const samples: [number, string, string][] = [
-    [0, 'Deploy succeeded', 'main @ 3f9c1ab is live on production.'],
+  const samples: [number, string, string, string?][] = [
+    [
+      0,
+      'Deploy succeeded',
+      'main @ 3f9c1ab is live on production.',
+      'https://github.com/acme/app/actions/runs/1',
+    ],
     [2, 'Backup finished', 'Nightly snapshot completed in 4m 12s (1.8 GB).'],
     [
       0,
       'Deploy failed',
-      'Build step exited with code 1. Check the CI logs for the full stack trace.',
+      'Build step exited with code 1. Full log: https://ci.example.com/runs/812 (step 3).',
     ],
     [1, 'Backup finished', 'Nightly snapshot completed in 3m 58s (1.8 GB).'],
     [2, 'Disk usage high', 'Volume /data is at 91% capacity.'],
     [0, 'Deploy succeeded', 'main @ 77de02c is live on production.'],
+    [
+      3,
+      'Review requested',
+      'The agent opened a pull request for the retry fix and needs your review.',
+      'https://github.com/acme/app/pull/482',
+    ],
+    [
+      2,
+      'Error rate above 5%',
+      'checkout-api is returning 502s. Dashboard: https://grafana.example.com/d/checkout and runbook https://wiki.example.com/runbooks/checkout-502.',
+      'https://grafana.example.com/d/checkout-api/overview?orgId=1&from=now-1h&to=now&var-env=production&var-region=eu-west-1',
+    ],
+    [
+      3,
+      'Agent blocked',
+      'Migration 0042 drops a column that is still read (see https://en.wikipedia.org/wiki/Schema_migration_(software)).\nShould I keep it, or rewrite the reader first?',
+    ],
+    [
+      0,
+      'Release notes ready',
+      'v1.5 notes are drafted:\n- faster cold starts\n- passkey sign-in on Android\nPreview: https://acme.example.com/releases/1.5?draft=true',
+      'https://github.com/acme/app/releases/tag/v1.5',
+    ],
   ];
   const notifications = Array.from({ length: 40 }, (_, index) => {
-    const [channelIndex, title, message] = samples[index % samples.length]!;
+    const [channelIndex, title, message, url] = samples[index % samples.length]!;
     return {
       id: 1000 - index,
       channelId: `ch_${channelIndex}`,
       channelName: channels[channelIndex]!.name,
       title,
       message,
+      url: url ?? null,
       createdAt: now - index * 47 * MINUTE,
     };
   });
@@ -148,6 +178,7 @@ async function handle(method: string, url: URL, req: IncomingMessage, res: Serve
         channelName: channel.name,
         title: parsed.data.title ?? channel.name,
         message: parsed.data.message,
+        url: parsed.data.url ?? null,
         createdAt: Date.now(),
       });
       channel.notificationCount += 1;

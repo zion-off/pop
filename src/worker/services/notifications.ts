@@ -14,7 +14,7 @@ import type { PushPayload } from '../../shared/push.ts';
 import type { MessageBroadcaster } from './hub.ts';
 import type { PushSender } from './push.ts';
 
-export type SendInput = { title: string | undefined; message: string };
+export type SendInput = { title: string | undefined; message: string; url: string | undefined };
 export type SendResult = { id: number; delivered: number };
 
 // Whether a message is pushed, and to whom: every device, or every device but one.
@@ -24,6 +24,18 @@ function pushPolicy(pushEnabled: boolean, exceptEndpoint?: string): PushPolicy {
   return pushEnabled
     ? { kind: 'send', exceptEndpoint }
     : { kind: 'skip', reason: 'channel push is off' };
+}
+
+// What a push says about a stored notification. A missing link is left out rather than sent as null.
+function pushPayloadFor(notification: StoredNotification): PushPayload {
+  return {
+    title: notification.title,
+    message: notification.message,
+    channel: notification.channelName,
+    channelId: notification.channelId,
+    notificationId: notification.id,
+    ...(notification.url === null ? {} : { url: notification.url }),
+  };
 }
 
 export interface ChannelDirectory {
@@ -71,28 +83,19 @@ export class NotificationService {
     input: SendInput,
     policy: PushPolicy,
   ): Promise<SendResult> {
-    const title = input.title ?? channel.channelName;
-    const createdAt = Date.now();
-    const id = await this.notifications.insert({
+    const fields = {
       channelId: channel.channelId,
-      title,
+      title: input.title ?? channel.channelName,
       message: input.message,
-      createdAt,
-    });
+      url: input.url ?? null,
+      createdAt: Date.now(),
+    };
+    const id = await this.notifications.insert(fields);
     if (id === null) throw new HttpError(404, 'Channel not found');
+    const stored: StoredNotification = { id, channelName: channel.channelName, ...fields };
     const [delivered] = await Promise.all([
-      this.deliverPush(
-        { title, message: input.message, channel: channel.channelName, notificationId: id },
-        policy,
-      ),
-      this.broadcaster.broadcast(channel.channelId, {
-        id,
-        channelId: channel.channelId,
-        channelName: channel.channelName,
-        title,
-        message: input.message,
-        createdAt,
-      }),
+      this.deliverPush(pushPayloadFor(stored), policy),
+      this.broadcaster.broadcast(channel.channelId, stored),
     ]);
     return { id, delivered };
   }

@@ -32,7 +32,7 @@ async function tellOpenWindows(): Promise<void> {
 // every push shows one.
 self.addEventListener('push', (event) => {
   const payload = readPayload(event);
-  const data: NotificationData = { notificationId: payload.notificationId };
+  const data: NotificationData = notificationDataSchema.parse(payload);
   event.waitUntil(
     Promise.all([
       self.registration.showNotification(payload.title, { body: payload.message, data }),
@@ -59,8 +59,18 @@ async function focusOrOpen(notificationId: number | undefined): Promise<void> {
   }
 }
 
+// A notification with a link opens the link. Any other, or one whose link the platform will not
+// open (openWindow can reject or resolve to null), opens the app at the notification.
+async function openTapped(data: NotificationData): Promise<void> {
+  if (data.url !== undefined) {
+    const opened = await self.clients.openWindow(data.url).catch(() => null);
+    if (opened !== null) return;
+  }
+  await focusOrOpen(data.notificationId);
+}
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const data = notificationDataSchema.safeParse(event.notification.data);
-  event.waitUntil(focusOrOpen(data.success ? data.data.notificationId : undefined));
+  event.waitUntil(openTapped(data.success ? data.data : {}));
 });

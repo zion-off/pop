@@ -5,6 +5,7 @@ import type { VapidKeys } from '@block65/webcrypto-web-push';
 import { LIMITS } from '../src/shared/limits.ts';
 import type { StoredSubscription } from '../src/worker/repositories/subscriptions.ts';
 import {
+  MAX_PUSH_PAYLOAD_BYTES,
   toPushPayload,
   WebPushSender,
   type SubscriptionStore,
@@ -67,6 +68,24 @@ describe('toPushPayload', () => {
     });
     assert.equal(Array.from(payload.title).length, LIMITS.pushTitle);
     assert.equal(Array.from(payload.message).length, LIMITS.pushMessage);
+    assert.ok(payload.message.endsWith('…'));
+  });
+
+  it('cuts the message further so a push of multi-byte text and a long link still fits', () => {
+    const url = `https://a.example/${'ü'.repeat(482)}`;
+    const payload = toPushPayload({
+      ...PAYLOAD,
+      title: '😀'.repeat(LIMITS.title),
+      message: '😀'.repeat(LIMITS.message),
+      channel: '😀'.repeat(LIMITS.channelName),
+      notificationId: 9,
+      channelId: 'c1',
+      url,
+    });
+    const bytes = new TextEncoder().encode(JSON.stringify(payload)).length;
+    assert.ok(bytes <= MAX_PUSH_PAYLOAD_BYTES, `${bytes} bytes`);
+    assert.ok(bytes > MAX_PUSH_PAYLOAD_BYTES - 8, 'keeps as much of the message as fits');
+    assert.equal(payload.url, url);
     assert.ok(payload.message.endsWith('…'));
   });
 

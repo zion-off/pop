@@ -10,6 +10,12 @@ describe('parseSendArgs', () => {
     assert.deepEqual(a.message, ['all', 'done']);
   });
 
+  it('takes a link with -u or --url', () => {
+    assert.equal(parseSendArgs(['-u', 'https://a.example', 'hi']).url, 'https://a.example');
+    assert.equal(parseSendArgs(['--url', 'https://b.example', 'hi']).url, 'https://b.example');
+    assert.equal(parseSendArgs(['hi']).url, undefined);
+  });
+
   it('keeps a lone dash as a message word', () => {
     assert.deepEqual(parseSendArgs(['-']).message, ['-']);
   });

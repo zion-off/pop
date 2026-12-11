@@ -52,11 +52,11 @@ channelRoutes.post(
   validate('param', stringIdParamSchema),
   validate('json', sendBodySchema),
   async (c) => {
-    const { title, message } = c.req.valid('json');
+    const { title, message, url } = c.req.valid('json');
     return c.json(
       await c.var.container.notifications.sendFromApp(
         c.req.valid('param').id,
-        { title, message },
+        { title, message, url },
         c.req.header(PUSH_ENDPOINT_HEADER),
       ),
       201,

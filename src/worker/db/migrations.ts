@@ -69,6 +69,10 @@ const MIGRATIONS: readonly Migration[] = [
     id: 2,
     statements: ['ALTER TABLE channels ADD COLUMN push_enabled INTEGER NOT NULL DEFAULT 1'],
   },
+  {
+    id: 3,
+    statements: ['ALTER TABLE notifications ADD COLUMN url TEXT'],
+  },
 ];
 
 const appliedSchema = z.object({ id: z.number().int() });

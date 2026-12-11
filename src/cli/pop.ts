@@ -8,18 +8,20 @@ import { FatalError, UsageError } from './errors.ts';
 import { deleteKey, KeystoreError, setKey } from './keystore.ts';
 import { logs } from './logs.ts';
 import { promptSecret } from './prompt.ts';
+import type { SendBody } from '../shared/schemas.ts';
 
 const USAGE = `Usage: pop <command> [options]
 
 Commands:
-  send [-c CHANNEL] [-t TITLE] [-q] [MESSAGE...]   Send a notification
-  logs [-c CHANNEL] [-n N|all] [-f] [--json]       Print recent messages; -f keeps following
-  config [url [URL]]                               Show or set the server URL
-  login [CHANNEL]                                  Store the channel's API key in the system keystore (or a private file)
-  logout [CHANNEL]                                 Remove the channel's stored API key
-  update                                           Replace this CLI with the latest version
+  send [-c CHANNEL] [-t TITLE] [-u URL] [-q] [MESSAGE...]   Send a notification
+  logs [-c CHANNEL] [-n N|all] [-f] [--json]                Print recent messages; -f keeps following
+  config [url [URL]]                                        Show or set the server URL
+  login [CHANNEL]                                           Store the channel's API key in the system keystore (or a private file)
+  logout [CHANNEL]                                          Remove the channel's stored API key
+  update                                                    Replace this CLI with the latest version
 
 With no MESSAGE, or with "-", send reads the message from standard input.
+With -u, tapping the notification opens URL instead of the app.
 
 Environment:
   POP_KEY       API key; takes precedence over the keystore
@@ -31,7 +33,7 @@ Examples:
   make 2>&1 | tail -n 5 | pop send -t make
   pop config url https://pop.example.com
   pop login deploys < keyfile
-  pop send -c deploys "released v2"
+  pop send -c deploys -u https://github.com/acme/app/releases/v2 "released v2"
   pop logs -c deploys -n 20 -f
 `;
 
@@ -69,8 +71,9 @@ async function send(argv: string[]): Promise<void> {
   const message = (fromStdin ? await readStdin() : joinMessage(args.message)).trim();
   if (!message) throw new UsageError('message is empty');
 
-  const body: { message: string; title?: string } = { message };
+  const body: SendBody = { message };
   if (args.title) body.title = args.title;
+  if (args.url) body.url = args.url;
 
   let res: Response;
   try {

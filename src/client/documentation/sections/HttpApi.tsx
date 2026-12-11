@@ -17,6 +17,7 @@ const MESSAGE_EXAMPLE = `{
   "channelName": "deploys",
   "title": "deploys",
   "message": "release 1.4 is live",
+  "url": "https://github.com/acme/app/releases/v1.4",
   "createdAt": 1765399200000
 }`;
 
@@ -114,6 +115,7 @@ export function HttpApiSection() {
       <Subsection title="The message object">
         <CodeBlock code={MESSAGE_EXAMPLE} />
         <P>
+          <Code>url</Code> is the attached link, or <Code>null</Code> when there is none.{' '}
           <Code>createdAt</Code> is Unix time in milliseconds, and <Code>id</Code> grows with every
           message.
         </P>
@@ -130,6 +132,11 @@ export function HttpApiSection() {
               `1 to ${LIMITS.title} characters. Defaults to the channel name.`,
             ],
             [<Code key="message">message</Code>, 'string', `1 to ${LIMITS.message} characters.`],
+            [
+              <Code key="url">url</Code>,
+              'string, optional',
+              `An http or https link, up to ${LIMITS.url} characters. Tapping the notification opens it instead of the app.`,
+            ],
           ]}
         />
         <CodeBlock

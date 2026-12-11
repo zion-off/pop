@@ -2,6 +2,8 @@ export const LIMITS = {
   channelName: 50,
   title: 200,
   message: 4000,
+  // Kept short because the link rides in the push, so a long one leaves less room for the message.
+  url: 500,
   maxRetentionDays: 3650,
   maxChannels: 50,
   maxActiveKeysPerChannel: 10,

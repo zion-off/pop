@@ -12,6 +12,7 @@ const STORED: StoredNotification = {
   channelName: 'deploys',
   title: 'Build',
   message: 'done',
+  url: null,
   createdAt: 1,
 };
 
@@ -69,18 +70,49 @@ const channel = (pushEnabled: boolean) => ({
 describe('NotificationService.send', () => {
   it('stores, pushes and broadcasts when push is on', async () => {
     const { service, stored, pushed, broadcast } = setup();
-    const result = await service.send(channel(true), { title: undefined, message: 'done' });
+    const result = await service.send(channel(true), {
+      title: undefined,
+      message: 'done',
+      url: undefined,
+    });
     assert.deepEqual(result, { id: 42, delivered: 3 });
     assert.equal(stored.length, 1);
     assert.deepEqual(pushed, [
-      { title: 'deploys', message: 'done', channel: 'deploys', notificationId: 42 },
+      {
+        title: 'deploys',
+        message: 'done',
+        channel: 'deploys',
+        channelId: 'c1',
+        notificationId: 42,
+      },
     ]);
     assert.equal(broadcast.length, 1);
   });
 
+  it('stores, pushes and broadcasts the link a message carries', async () => {
+    const { service, stored, pushed, broadcast } = setup();
+    const url = 'https://ci.example/runs/9';
+    await service.send(channel(true), { title: undefined, message: 'failed', url });
+    assert.equal(stored[0]?.url, url);
+    assert.equal(pushed[0]?.url, url);
+    assert.equal(broadcast[0]?.url, url);
+  });
+
+  it('stores a message without a link as null and leaves it out of the push', async () => {
+    const { service, stored, pushed, broadcast } = setup();
+    await service.send(channel(true), { title: undefined, message: 'done', url: undefined });
+    assert.equal(stored[0]?.url, null);
+    assert.equal('url' in (pushed[0] ?? {}), false);
+    assert.equal(broadcast[0]?.url, null);
+  });
+
   it('still stores and broadcasts but sends no push when push is off', async () => {
     const { service, stored, pushed, broadcast } = setup();
-    const result = await service.send(channel(false), { title: 'Build', message: 'done' });
+    const result = await service.send(channel(false), {
+      title: 'Build',
+      message: 'done',
+      url: undefined,
+    });
     assert.deepEqual(result, { id: 42, delivered: 0 });
     assert.equal(stored.length, 1);
     assert.deepEqual(pushed, []);
@@ -92,7 +124,7 @@ describe('NotificationService.send', () => {
     const { service, stored, pushed, excluded, broadcast } = setup();
     const result = await service.sendFromApp(
       'c1',
-      { title: undefined, message: 'hi' },
+      { title: undefined, message: 'hi', url: undefined },
       'https://push.example/mine',
     );
     assert.deepEqual(result, { id: 42, delivered: 3 });
@@ -104,24 +136,34 @@ describe('NotificationService.send', () => {
 
   it('does not push a message sent from the app when the channel push is off', async () => {
     const { service, pushed } = setup({ channelPush: false });
-    const result = await service.sendFromApp('c1', { title: undefined, message: 'hi' });
+    const result = await service.sendFromApp('c1', {
+      title: undefined,
+      message: 'hi',
+      url: undefined,
+    });
     assert.deepEqual(result, { id: 42, delivered: 0 });
     assert.deepEqual(pushed, []);
   });
 
   it('rejects a message sent from the app to an unknown channel', async () => {
     const { service, stored } = setup();
-    await assert.rejects(service.sendFromApp('missing', { title: undefined, message: 'hi' }), {
-      status: 404,
-    });
+    await assert.rejects(
+      service.sendFromApp('missing', { title: undefined, message: 'hi', url: undefined }),
+      {
+        status: 404,
+      },
+    );
     assert.deepEqual(stored, []);
   });
 
   it('rejects a send when the channel is deleted before the insert', async () => {
     const { service, pushed, broadcast } = setup({ channelGone: true });
-    await assert.rejects(service.send(channel(true), { title: undefined, message: 'hi' }), {
-      status: 404,
-    });
+    await assert.rejects(
+      service.send(channel(true), { title: undefined, message: 'hi', url: undefined }),
+      {
+        status: 404,
+      },
+    );
     assert.deepEqual(pushed, []);
     assert.deepEqual(broadcast, []);
   });

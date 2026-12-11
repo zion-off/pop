@@ -56,6 +56,16 @@ describe('request bodies', () => {
     assert.equal(sendBodySchema.safeParse({ message: '   ' }).success, false);
   });
 
+  it('accepts an http(s) link up to the limit and nothing else', () => {
+    const send = (url: string) => sendBodySchema.safeParse({ message: 'hi', url }).success;
+    assert.equal(send('https://ci.example/runs/9'), true);
+    assert.equal(send('http://localhost:8080/x'), true);
+    assert.equal(send(`https://a.example/${'x'.repeat(LIMITS.url)}`), false);
+    assert.equal(send('javascript:alert(1)'), false);
+    assert.equal(send('ftp://a.example/f'), false);
+    assert.equal(send('not a url'), false);
+  });
+
   it('rejects an oversized message', () => {
     const message = 'x'.repeat(LIMITS.message + 1);
     assert.equal(sendBodySchema.safeParse({ message }).success, false);

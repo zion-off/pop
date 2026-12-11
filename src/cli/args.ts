@@ -4,6 +4,7 @@ import type { TailCount } from './tail.ts';
 
 export interface SendArgs {
   title?: string;
+  url?: string;
   channel?: string;
   message: string[];
   quiet: boolean;
@@ -16,6 +17,7 @@ export function parseSendArgs(argv: string[]): SendArgs {
     allowPositionals: true,
     options: {
       title: { type: 'string', short: 't' },
+      url: { type: 'string', short: 'u' },
       channel: { type: 'string', short: 'c' },
       quiet: { type: 'boolean', short: 'q' },
       help: { type: 'boolean', short: 'h' },
@@ -23,6 +25,7 @@ export function parseSendArgs(argv: string[]): SendArgs {
   });
   return {
     title: values.title,
+    url: values.url,
     channel: values.channel,
     message: positionals,
     quiet: values.quiet ?? false,

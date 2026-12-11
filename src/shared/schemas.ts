@@ -6,6 +6,10 @@ const timestampSchema = z.number().int().nonnegative();
 export const retentionDaysSchema = z.number().int().min(1).max(LIMITS.maxRetentionDays);
 export const channelNameSchema = z.string().trim().min(1).max(LIMITS.channelName);
 
+// A link a notification carries. Checked wherever one is read as well as when it is sent, since
+// it ends up in an href and in the service worker's openWindow, where only http(s) is safe.
+export const linkUrlSchema = z.url({ protocol: /^https?$/ });
+
 export const apiKeySchema = z.object({
   id: z.string(),
   hint: z.string(),
@@ -41,6 +45,7 @@ export const storedNotificationSchema = z.object({
   channelName: z.string(),
   title: z.string(),
   message: z.string(),
+  url: linkUrlSchema.nullable(),
   createdAt: timestampSchema,
 });
 export type StoredNotification = z.infer<typeof storedNotificationSchema>;
@@ -128,6 +133,7 @@ export const updateSettingsBodySchema = z.object({ defaultRetentionDays: retenti
 export const sendBodySchema = z.object({
   title: z.string().trim().min(1).max(LIMITS.title).optional(),
   message: z.string().trim().min(1).max(LIMITS.message),
+  url: linkUrlSchema.max(LIMITS.url).optional(),
 });
 export type SendBody = z.infer<typeof sendBodySchema>;
 

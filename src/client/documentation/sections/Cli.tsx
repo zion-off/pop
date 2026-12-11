@@ -15,7 +15,7 @@ export function CliSection() {
           head={['Command', 'What it does']}
           rows={[
             [
-              <Code key="send">send [-c CHANNEL] [-t TITLE] [-q] [MESSAGE...]</Code>,
+              <Code key="send">send [-c CHANNEL] [-t TITLE] [-u URL] [-q] [MESSAGE...]</Code>,
               'Send a message.',
             ],
             [
@@ -43,17 +43,19 @@ export function CliSection() {
         <P>
           Takes the message from its arguments or from standard input (no message, or a lone{' '}
           <Code>-</Code>), and prints the message id. <Code>-q</Code> hides the id, <Code>-t</Code>{' '}
-          sets the title.
+          sets the title, and <Code>-u</Code> (<Code>--url</Code>) attaches a link. Tapping the
+          notification opens the link instead of the app.
         </P>
         <CodeBlock
-          code={`pop send -c deploys "build finished"\nmake 2>&1 | tail -n 5 | pop send -c deploys -t make`}
+          code={`pop send -c deploys "build finished"\npop send -c deploys -u https://ci.example.com/runs/812 "build failed"\nmake 2>&1 | tail -n 5 | pop send -c deploys -t make`}
         />
       </Subsection>
 
       <Subsection title="logs">
         <P>
           Prints oldest first, one message per line: the time in UTC, the title, then the body.
-          Extra lines of a multi-line body are indented.
+          Extra lines of a multi-line body are indented, and a link follows on its own indented
+          line.
         </P>
         <Table
           head={['Option', 'Meaning']}
@@ -69,7 +71,7 @@ export function CliSection() {
             [<Code key="n0">-n 0 -f</Code>, 'Print only new messages.'],
             [
               <Code key="json">--json</Code>,
-              'One JSON object per line, for other programs. Fields: id, channelId, channelName, title, message, createdAt (Unix milliseconds).',
+              'One JSON object per line, for other programs. Fields: id, channelId, channelName, title, message, url (null without a link), createdAt (Unix milliseconds).',
             ],
           ]}
         />

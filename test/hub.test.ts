@@ -10,6 +10,7 @@ const message: StoredNotification = {
   channelName: 'deploys',
   title: 'deploys',
   message: 'done',
+  url: null,
   createdAt: 1,
 };
 

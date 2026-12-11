@@ -6,10 +6,13 @@ const CONTROL_CHARACTERS = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g;
 
 const printable = (text: string) => text.replace(CONTROL_CHARACTERS, '');
 
+// Lines after the first are indented: the rest of a multi-line message, then the link, if any.
 export function formatMessage(message: StoredNotification): string {
   const [first = '', ...rest] = printable(message.message).split('\n');
   const head = `${new Date(message.createdAt).toISOString()} ${printable(message.title)}: ${first}`;
-  return [head, ...rest.map((line) => `  ${line}`)].join('\n');
+  // `== null`: a message from a server older than links has no url field at all.
+  const more = message.url == null ? rest : [...rest, printable(message.url)];
+  return [head, ...more.map((line) => `  ${line}`)].join('\n');
 }
 
 // Prints each message once. A message can arrive both from history and from the

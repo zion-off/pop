@@ -16,6 +16,7 @@ function message(id: number, text = `m${id}`): StoredNotification {
     channelName: 'deploys',
     title: 'deploys',
     message: text,
+    url: null,
     createdAt: Date.UTC(2026, 11, 10, 5, 4, 55),
   };
 }
@@ -161,6 +162,22 @@ describe('formatMessage', () => {
 
   it('indents the lines after the first', () => {
     assert.equal(formatMessage(message(1, 'a\nb')), '2026-12-10T05:04:55.000Z deploys: a\n  b');
+  });
+
+  it('prints a message from a server older than links, which has no url field', () => {
+    const { url: _url, ...older } = message(1, 'done');
+    assert.equal(
+      formatMessage(older as StoredNotification),
+      '2026-12-10T05:04:55.000Z deploys: done',
+    );
+  });
+
+  it('puts the link on its own indented line after the text', () => {
+    const linked = { ...message(1, 'a\nb'), url: 'https://ci.example/9' };
+    assert.equal(
+      formatMessage(linked),
+      '2026-12-10T05:04:55.000Z deploys: a\n  b\n  https://ci.example/9',
+    );
   });
 });
 
