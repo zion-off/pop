@@ -131,9 +131,11 @@ type NotificationFilter = (item: StoredNotification) => boolean;
 
 const notificationPageCache = new Map<string | null, NotificationPage>();
 const removalListeners = new Set<(isRemoved: NotificationFilter) => void>();
+let listMutationVersion = 0;
 
 // Drops removed notifications from every list, mounted or cached, that shows them.
 function dropFromLists(isRemoved: NotificationFilter): void {
+  listMutationVersion += 1;
   for (const [channelId, page] of notificationPageCache) {
     notificationPageCache.set(channelId, {
       ...page,
@@ -168,11 +170,12 @@ export function usePagedNotifications(channelId: string | null): PagedNotificati
   const fetchPage = useCallback(
     (before: number | null) => {
       const id = ++requestId.current;
+      const mutationVersion = listMutationVersion;
       setLoading(true);
       api
         .notifications(channelId, before)
         .then((page: NotificationPage) => {
-          if (id !== requestId.current) return;
+          if (id !== requestId.current || mutationVersion !== listMutationVersion) return;
           if (before === null) {
             notificationPageCache.set(channelId, page);
             setItems(page.items);
@@ -199,6 +202,10 @@ export function usePagedNotifications(channelId: string | null): PagedNotificati
     setItems(existing?.items ?? []);
     setNextBefore(existing?.nextBefore ?? null);
     refresh();
+    return () => {
+      // Invalidates any request still in flight so unmounting never writes stale data to the cache.
+      requestId.current += 1;
+    };
   }, [channelId, refresh]);
 
   useRefreshTriggers(refresh);

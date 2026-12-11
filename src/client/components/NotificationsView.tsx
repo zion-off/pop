@@ -228,56 +228,109 @@ function ChannelGroups({
   );
 }
 
-export function NotificationsView() {
-  const [grouping, setGrouping] = useState<Grouping>('all');
-  const [selected, setSelected] = useState<SelectedChannel | null>(null);
-  const allPaged = usePagedNotifications(null);
-  const channels = useChannels();
+function NotificationsHeader({
+  byChannel,
+  onToggleGrouping,
+  onRefresh,
+  refreshing,
+}: {
+  byChannel: boolean;
+  onToggleGrouping: () => void;
+  onRefresh: () => void;
+  refreshing: boolean;
+}) {
+  return (
+    <div className="flex min-h-11 items-center justify-between gap-2">
+      <h1 className="text-[22px] leading-none font-bold tracking-tight text-ink">Notifications</h1>
+      <div className="flex items-center gap-2">
+        <RefreshButton onClick={onRefresh} busy={refreshing} />
+        <Button
+          variant="ghost"
+          iconOnly
+          aria-label="Group by channel"
+          aria-pressed={byChannel}
+          onClick={onToggleGrouping}
+        >
+          <SquareStackIcon size={22} filled={byChannel} />
+        </Button>
+      </div>
+    </div>
+  );
+}
 
-  const byChannel = grouping === 'channels';
-  const refresh = byChannel ? channels.reload : allPaged.refresh;
-  const refreshing = byChannel ? channels.loading : allPaged.loading;
-
-  const toggleGrouping = () => {
-    setGrouping(byChannel ? 'all' : 'channels');
-    setSelected(null);
-  };
-
-  if (byChannel && selected !== null) {
-    return <ChannelNotifications channel={selected} onBack={() => setSelected(null)} />;
-  }
+function AllNotificationsScreen({ onToggleGrouping }: { onToggleGrouping: () => void }) {
+  const paged = usePagedNotifications(null);
 
   return (
     <Screen
       gap={4}
-      onRefresh={refresh}
-      refreshBusy={refreshing}
+      onRefresh={paged.refresh}
+      refreshBusy={paged.loading}
       header={
-        <div className="flex min-h-11 items-center justify-between gap-2">
-          <h1 className="text-[22px] leading-none font-bold tracking-tight text-ink">
-            Notifications
-          </h1>
-          <div className="flex items-center gap-2">
-            <RefreshButton onClick={refresh} busy={refreshing} />
-            <Button
-              variant="ghost"
-              iconOnly
-              aria-label="Group by channel"
-              aria-pressed={byChannel}
-              onClick={toggleGrouping}
-            >
-              <SquareStackIcon size={22} filled={byChannel} />
-            </Button>
-          </div>
-        </div>
+        <NotificationsHeader
+          byChannel={false}
+          onToggleGrouping={onToggleGrouping}
+          onRefresh={paged.refresh}
+          refreshing={paged.loading}
+        />
       }
     >
       <PushBanner />
-      {byChannel ? (
-        <ChannelGroups channels={channels} onSelect={setSelected} />
-      ) : (
-        <NotificationItems paged={allPaged} showChannel />
-      )}
+      <NotificationItems paged={paged} showChannel />
     </Screen>
+  );
+}
+
+function ChannelGroupsScreen({
+  onToggleGrouping,
+  onSelect,
+}: {
+  onToggleGrouping: () => void;
+  onSelect: (channel: SelectedChannel) => void;
+}) {
+  const channels = useChannels();
+
+  return (
+    <Screen
+      gap={4}
+      onRefresh={channels.reload}
+      refreshBusy={channels.loading}
+      header={
+        <NotificationsHeader
+          byChannel
+          onToggleGrouping={onToggleGrouping}
+          onRefresh={channels.reload}
+          refreshing={channels.loading}
+        />
+      }
+    >
+      <PushBanner />
+      <ChannelGroups channels={channels} onSelect={onSelect} />
+    </Screen>
+  );
+}
+
+export function NotificationsView() {
+  const [grouping, setGrouping] = useState<Grouping>('all');
+  const [selected, setSelected] = useState<SelectedChannel | null>(null);
+  const byChannel = grouping === 'channels';
+
+  const toggleGrouping = () => {
+    setGrouping((current) => (current === 'all' ? 'channels' : 'all'));
+    setSelected(null);
+  };
+
+  return (
+    <>
+      <div className={byChannel ? 'invisible' : undefined} aria-hidden={byChannel || undefined}>
+        <AllNotificationsScreen onToggleGrouping={toggleGrouping} />
+      </div>
+      {byChannel &&
+        (selected !== null ? (
+          <ChannelNotifications channel={selected} onBack={() => setSelected(null)} />
+        ) : (
+          <ChannelGroupsScreen onToggleGrouping={toggleGrouping} onSelect={setSelected} />
+        ))}
+    </>
   );
 }
