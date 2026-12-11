@@ -146,6 +146,22 @@ describe('WebPushSender', () => {
     assert.equal(await sender.send(PAYLOAD), 0);
   });
 
+  it('aborts a stalled push endpoint after the timeout without deleting the subscription', async () => {
+    const slow = createSubscription('https://push.example/slow');
+    const store = new FakeStore([slow]);
+    const transport: typeof fetch = (_input, init) =>
+      new Promise((_resolve, reject) => {
+        const signal = init?.signal;
+        assert.ok(signal instanceof AbortSignal);
+        signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+      });
+
+    const sender = new WebPushSender(store, createVapid(), transport, 20);
+
+    assert.equal(await sender.send(PAYLOAD), 0);
+    assert.deepEqual(store.deleted, []);
+  });
+
   it('calls the global fetch without a receiver, as Workers require', async () => {
     const target = createSubscription('https://push.example/default');
     const originalFetch = globalThis.fetch;

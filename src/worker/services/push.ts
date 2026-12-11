@@ -5,6 +5,7 @@ import type { StoredSubscription } from '../repositories/subscriptions.ts';
 
 const GONE_STATUSES: readonly number[] = [404, 410];
 const TTL_SECONDS = 24 * 60 * 60;
+const DEFAULT_TIMEOUT_MS = 5_000;
 
 export type PushOptions = { except?: string };
 
@@ -70,6 +71,7 @@ export class WebPushSender implements PushSender {
   private readonly subscriptions: SubscriptionStore;
   private readonly vapid: VapidKeys;
   private readonly transport: typeof fetch;
+  private readonly timeoutMs: number;
 
   // The default wraps the global fetch, because Workers throw "Illegal
   // invocation" when fetch is called as a method of another object.
@@ -77,10 +79,12 @@ export class WebPushSender implements PushSender {
     subscriptions: SubscriptionStore,
     vapid: VapidKeys,
     transport: typeof fetch = (input, init) => fetch(input, init),
+    timeoutMs: number = DEFAULT_TIMEOUT_MS,
   ) {
     this.subscriptions = subscriptions;
     this.vapid = vapid;
     this.transport = transport;
+    this.timeoutMs = timeoutMs;
   }
 
   // Returns how many devices the push service accepted the message for.
@@ -104,7 +108,10 @@ export class WebPushSender implements PushSender {
         },
         this.vapid,
       );
-      const response = await this.transport(target.endpoint, request);
+      const response = await this.transport(target.endpoint, {
+        ...request,
+        signal: AbortSignal.timeout(this.timeoutMs),
+      });
       if (GONE_STATUSES.includes(response.status)) {
         await this.subscriptions.delete(target.endpoint);
         return false;
