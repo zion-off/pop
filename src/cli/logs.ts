@@ -1,8 +1,9 @@
-import { PopApi } from './api.ts';
+import { PopApi, type PageQuery } from './api.ts';
 import { parseLogsArgs } from './args.ts';
 import { channelName, resolveKey, serverUrl } from './config.ts';
 import { Follower } from './follow.ts';
 import { formatMessage, MessagePrinter } from './printer.ts';
+import { Subscription } from './subscription.ts';
 import { fetchTail } from './tail.ts';
 
 export const LOGS_USAGE = `Usage: pop logs [-c CHANNEL] [-n|--tail N|all] [-f] [--json]
@@ -34,8 +35,13 @@ export async function logs(argv: string[]): Promise<void> {
     args.json ? (message) => JSON.stringify(message) : formatMessage,
   );
 
-  if (args.follow) return new Follower(api, printer, args.tail).run();
-  for (const message of await fetchTail((query) => api.page(query), args.tail)) {
+  const page = (query: PageQuery) => api.page(query);
+  if (args.follow) {
+    const subscription = new Subscription(api, new Follower(page, printer, args.tail));
+    subscription.start();
+    return subscription.failed;
+  }
+  for (const message of await fetchTail(page, args.tail)) {
     printer.print(message);
   }
 }
