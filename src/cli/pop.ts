@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 import { realpathSync, renameSync, writeFileSync, chmodSync } from 'node:fs';
-import { parseSendArgs, joinMessage } from './args.ts';
-import { failureDetail } from './api.ts';
+import { PopApi } from './api.ts';
+import { parseSendArgs } from './args.ts';
 import { channelName, DEFAULT_CHANNEL, resolveKey, serverUrl } from './config.ts';
 import { configure, ensureServerUrl } from './configure.ts';
 import { FatalError, UsageError } from './errors.ts';
+import { readMessage, readStdin } from './input.ts';
 import { deleteKey, KeystoreError, setKey } from './keystore.ts';
 import { logs } from './logs.ts';
 import { promptSecret } from './prompt.ts';
-import type { SendBody } from '../shared/schemas.ts';
 
 const USAGE = `Usage: pop <command> [options]
 
@@ -45,55 +45,16 @@ function fail(msg: string, code = 1): never {
   process.exit(code);
 }
 
-async function readStdin(): Promise<string> {
-  let data = '';
-  process.stdin.setEncoding('utf8');
-  for await (const chunk of process.stdin) data += chunk;
-  return data;
-}
-
 async function send(argv: string[]): Promise<void> {
   const args = parseSendArgs(argv);
   if (args.help) {
     process.stdout.write(USAGE);
     return;
   }
-
-  const base = serverUrl();
-  const channel = channelName(args.channel);
-  const key = resolveKey(channel);
-
-  const fromStdin =
-    args.message.length === 0 || (args.message.length === 1 && args.message[0] === '-');
-  if (fromStdin && process.stdin.isTTY) {
-    throw new UsageError('no message given (pass it as an argument or on standard input)');
-  }
-  const message = (fromStdin ? await readStdin() : joinMessage(args.message)).trim();
-  if (!message) throw new UsageError('message is empty');
-
-  const body: SendBody = { message };
-  if (args.title) body.title = args.title;
-  if (args.url) body.url = args.url;
-
-  let res: Response;
-  try {
-    res = await fetch(`${base}/api/send`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-  } catch (e) {
-    throw new Error(`cannot reach ${base}: ${(e as Error).message}`);
-  }
-
-  if (res.status === 201) {
-    if (!args.quiet) {
-      const { id } = (await res.json()) as { id: string };
-      process.stdout.write(`${id}\n`);
-    }
-    return;
-  }
-  throw new Error(`send failed (${res.status}): ${await failureDetail(res)}`);
+  const api = new PopApi(serverUrl(), resolveKey(channelName(args.channel)));
+  const message = await readMessage(args.message);
+  const id = await api.send({ message, title: args.title, url: args.url });
+  if (!args.quiet) process.stdout.write(`${id}\n`);
 }
 
 async function login(argv: string[]): Promise<void> {

@@ -11,6 +11,9 @@ export interface SendArgs {
   help: boolean;
 }
 
+// An empty -t or -u counts as none.
+const nonEmpty = (value: string | undefined) => (value === '' ? undefined : value);
+
 export function parseSendArgs(argv: string[]): SendArgs {
   const { values, positionals } = parseArgs({
     args: argv,
@@ -24,8 +27,8 @@ export function parseSendArgs(argv: string[]): SendArgs {
     },
   });
   return {
-    title: values.title,
-    url: values.url,
+    title: nonEmpty(values.title),
+    url: nonEmpty(values.url),
     channel: values.channel,
     message: positionals,
     quiet: values.quiet ?? false,
