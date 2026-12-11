@@ -1,9 +1,19 @@
-import { base64URLStringToBuffer } from '@simplewebauthn/browser';
 import { swMessageSchema } from '../../shared/push.ts';
 import { pushSubscriptionSchema } from '../../shared/schemas.ts';
 import { api } from '../api.ts';
 
 export type PushStatus = 'unsupported' | 'denied' | 'off' | 'on';
+
+function base64UrlToArrayBuffer(base64Url: string): ArrayBuffer {
+  const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+  const padding = '='.repeat((4 - (base64.length % 4)) % 4);
+  const binary = atob(base64 + padding);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes.buffer;
+}
 
 function isSupported(): boolean {
   return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
@@ -35,7 +45,7 @@ export async function enablePush(vapidPublicKey: string): Promise<void> {
   if (registration === undefined) throw new Error('The service worker is not running.');
   const subscription = await registration.pushManager.subscribe({
     userVisibleOnly: true,
-    applicationServerKey: base64URLStringToBuffer(vapidPublicKey),
+    applicationServerKey: base64UrlToArrayBuffer(vapidPublicKey),
   });
   await api.subscribe(pushSubscriptionSchema.parse(subscription.toJSON()));
 }

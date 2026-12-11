@@ -5,8 +5,26 @@ import { createPortal } from 'react-dom'
 import { CheckmarkCircleIcon, ChevronDownIcon, ChevronUpIcon, ExclamationmarkTriangleIcon, XmarkCircleIcon, XmarkIcon } from '../icons'
 import { getGlassEngine } from './engine'
 import { GlassButton } from './glass-button'
-import { GATHER, canGather, gatherPage } from './glass-gather'
 import { GLASS_REVEAL, GlassLayer, GlassReveal, type GlassOptics } from './glass-layer'
+
+type GlassGatherModule = typeof import('./glass-gather')
+
+let gatherModule: GlassGatherModule | null = null
+let gatherPromise: Promise<GlassGatherModule | null> | null = null
+
+function loadGlassGather(): Promise<GlassGatherModule | null> {
+  if (gatherModule) return Promise.resolve(gatherModule)
+  gatherPromise ??= import('./glass-gather')
+    .then((mod) => {
+      gatherModule = mod
+      return mod
+    })
+    .catch(() => {
+      gatherPromise = null
+      return null
+    })
+  return gatherPromise
+}
 
 export { createToaster, toast } from '@ui-sdk/react/toast'
 export type { ToastData as GlassToastData } from '@ui-sdk/react/toast'
@@ -275,6 +293,9 @@ function useOneStand(toaster: typeof pageToaster, place: string) {
 export function GlassToaster({ children, gather = true, offset = 16, title, labels, tint = TINT, blur = BLUR, optics, className = '', side = 'top', align = 'end', expanded = false, toaster, ...rest }: GlassToasterProps) {
   const moved = useFollow()
   useOneStand(toaster ?? pageToaster, `${side} ${align}`)
+  useEffect(() => {
+    if (gather) void loadGlassGather()
+  }, [gather])
   // The stack is a pile until it is pressed, then a list until it is told to show less.
   const [listed, setListed] = useState(false)
   const [region, setRegion] = useState<HTMLElement | null>(null)
@@ -581,18 +602,25 @@ export function GlassToast({ children, icon, className = '', ...rest }: GlassToa
     // and ripple for toasts nobody sees. So the lean begins LEAD ms after the toast is shown, if
     // it is still there, and the toast waits that much longer to come up.
     if (region) seen(region)
-    const met = gather && !!region && host.hasAttribute('data-front') && !host.hasAttribute('data-ending-style') && canGather()
+    const shouldGather = gather && !!region && host.hasAttribute('data-front') && !host.hasAttribute('data-ending-style')
+    const gatherApi = shouldGather ? gatherModule : null
+    const met = !!gatherApi && gatherApi.canGather()
     const begin = window.setTimeout(() => {
-      if (!met || !region || !host.isConnected || host.hasAttribute('data-ending-style')) return
-      const box = region.getBoundingClientRect()
-      const height = host.offsetHeight
-      // At the bottom the newest stands on the toasts behind it: under the header of a list, 10 px over each in a pile.
-      const behind = Math.max(0, (Number(region.style.getPropertyValue('--toast-count')) || 1) - 1)
-      const y = side === 'top' ? box.top + height / 2 : region.hasAttribute('data-listed') ? box.top + HEAD + height / 2 : box.bottom - behind * 10 - height / 2
-      gatherPage({ x: box.left + box.width / 2, y }, { skip: (el) => el === region, haze: ARRIVE.haze })
+      if (!shouldGather || !region || !host.isConnected || host.hasAttribute('data-ending-style')) return
+      const runGather = (mod: GlassGatherModule | null) => {
+        if (!mod || !mod.canGather() || !host.isConnected || host.hasAttribute('data-ending-style')) return
+        const box = region.getBoundingClientRect()
+        const height = host.offsetHeight
+        // At the bottom the newest stands on the toasts behind it: under the header of a list, 10 px over each in a pile.
+        const behind = Math.max(0, (Number(region.style.getPropertyValue('--toast-count')) || 1) - 1)
+        const y = side === 'top' ? box.top + height / 2 : region.hasAttribute('data-listed') ? box.top + HEAD + height / 2 : box.bottom - behind * 10 - height / 2
+        mod.gatherPage({ x: box.left + box.width / 2, y }, { skip: (el) => el === region, haze: ARRIVE.haze })
+      }
+      if (gatherApi) runGather(gatherApi)
+      else void loadGlassGather().then(runGather)
     }, LEAD)
     // With the page leaning in, the toast waits for it; otherwise it comes at once.
-    const wait = met ? LEAD + Math.round(GATHER.in * ARRIVE.wait) : 0
+    const wait = met ? LEAD + Math.round(gatherApi.GATHER.in * ARRIVE.wait) : 0
     const spring = springEasing(ARRIVE)
     host.style.setProperty('--glass-toast-wait', `${wait}ms`)
     host.style.setProperty('--glass-toast-from', String(ARRIVE.from))
