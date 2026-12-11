@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { CaretDownIcon, CaretRightIcon, CopyIcon } from '@phosphor-icons/react';
 import { api } from '../api.ts';
 import type { Channel } from '../../shared/schemas.ts';
 import { useAction } from '../hooks.ts';
 import { formatTime } from '../lib/format.ts';
+import { ChevronDownIcon, ChevronRightIcon, DocumentOnDocumentIcon } from './icons.tsx';
 import { SwipeableRow } from './SwipeableRow.tsx';
 import { toast } from '@/components/liquid-glass/glass-toast';
 import { Button, ErrorBanner, GroupSection, StatusDot, useConfirm } from './ui.tsx';
@@ -67,7 +67,7 @@ export function RevealedKeyPage({
             aria-label="Copy key"
             onClick={() => copy('Key', revealed.key)}
           >
-            <CopyIcon size={18} />
+            <DocumentOnDocumentIcon size={18} />
           </Button>
         }
       >
@@ -87,7 +87,7 @@ export function RevealedKeyPage({
             aria-label="Copy example"
             onClick={() => copy('Example', example)}
           >
-            <CopyIcon size={18} />
+            <DocumentOnDocumentIcon size={18} />
           </Button>
         }
       >
@@ -179,9 +179,9 @@ export function KeyList({ channel, onChanged, onKeyIssued }: KeyListProps) {
             >
               <span>Revoked ({revokedKeys.length})</span>
               {showRevoked ? (
-                <CaretDownIcon size={14} className="text-ink-tertiary" />
+                <ChevronDownIcon size={14} className="text-ink-tertiary" />
               ) : (
-                <CaretRightIcon size={14} className="text-ink-tertiary" />
+                <ChevronRightIcon size={14} className="text-ink-tertiary" />
               )}
             </button>
             {showRevoked && (

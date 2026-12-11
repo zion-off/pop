@@ -1,5 +1,5 @@
-import { BellSlashIcon, CaretRightIcon } from '@phosphor-icons/react';
 import { GlassCard } from '@/components/liquid-glass/glass-card';
+import { BellSlashFillIcon, ChevronRightIcon } from './icons.tsx';
 import { ErrorBanner } from './ui.tsx';
 import { usePush } from './usePush.ts';
 
@@ -21,7 +21,7 @@ export function PushBanner() {
             aria-hidden="true"
             className="flex size-8 shrink-0 items-center justify-center rounded-[7px] bg-warning text-white"
           >
-            <BellSlashIcon size={18} weight="fill" />
+            <BellSlashFillIcon size={18} />
           </span>
           <span className="grid min-w-0 flex-1 gap-0.5">
             <span className="text-[15px] leading-tight font-medium text-ink">
@@ -31,7 +31,7 @@ export function PushBanner() {
               You won't get alerts on this device.
             </span>
           </span>
-          <CaretRightIcon size={14} weight="bold" className="shrink-0 text-ink-tertiary" />
+          <ChevronRightIcon size={14} className="shrink-0 text-ink-tertiary" />
         </button>
       </GlassCard>
       <ErrorBanner message={push.error} />

@@ -2,6 +2,7 @@ import { FieldError } from '@ui-sdk/react/field'
 import { Input, InputGroup, createInputController } from '@ui-sdk/react/input'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type MouseEvent, type ReactNode } from 'react'
 
+import { XmarkIcon } from '../icons'
 import { GlassLayer, type GlassMaterial, type GlassOptics } from './glass-layer'
 
 export type GlassInputSize = 'sm' | 'md' | 'lg'
@@ -120,12 +121,6 @@ function now(animation: Animation) {
   if (time !== null) animation.startTime = time
   return animation
 }
-
-const Cross = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.25} strokeLinecap="round" aria-hidden>
-    <path d="M7 7l10 10M17 7 7 17" />
-  </svg>
-)
 
 export function GlassInput({
   size = 'md',
@@ -251,7 +246,7 @@ export function GlassInput({
               aria-hidden
               className={`grid place-items-center transition-[opacity,scale,filter] ${ease} ${out ? 'scale-100 opacity-70 blur-none delay-150 duration-300' : 'scale-[.4] opacity-0 blur-[6px] duration-150 motion-reduce:scale-100 motion-reduce:blur-none'}`}
             >
-              <Cross />
+              <XmarkIcon />
             </span>
           </button>
         </>

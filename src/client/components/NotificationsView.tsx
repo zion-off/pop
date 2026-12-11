@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { CaretRightIcon } from '@phosphor-icons/react';
 import { api } from '../api.ts';
 import type { PagedNotifications } from '../hooks.ts';
 import {
@@ -14,7 +13,7 @@ import {
 } from '../hooks.ts';
 import { formatTime } from '../lib/format.ts';
 import { PushBanner } from './PushBanner.tsx';
-import { SquareStackIcon } from './icons.tsx';
+import { ChevronRightIcon, SquareStackIcon } from './icons.tsx';
 import { Screen } from './Screen.tsx';
 import { SwipeableRow } from './SwipeableRow.tsx';
 import {
@@ -219,7 +218,7 @@ function ChannelGroups({
               <span className="text-[14px] text-ink-secondary tabular-nums">
                 {channel.notificationCount}
               </span>
-              <CaretRightIcon size={15} className="text-ink-tertiary" />
+              <ChevronRightIcon size={15} className="text-ink-tertiary" />
             </div>
           </button>
         </li>

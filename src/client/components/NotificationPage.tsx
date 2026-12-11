@@ -1,5 +1,4 @@
 import { useMemo } from 'react';
-import { TrashIcon } from '@phosphor-icons/react';
 import { api } from '../api.ts';
 import {
   closeNotification,
@@ -12,6 +11,7 @@ import { formatTime } from '../lib/format.ts';
 import { LIMITS } from '../../shared/limits.ts';
 import type { StoredNotification } from '../../shared/schemas.ts';
 import { ChannelSend, ChannelSendSkeleton } from './ChannelSend.tsx';
+import { TrashIcon } from './icons.tsx';
 import { Screen } from './Screen.tsx';
 import { Button, EmptyState, LoadFailure, SkeletonBar, SubpageHeader, useConfirm } from './ui.tsx';
 

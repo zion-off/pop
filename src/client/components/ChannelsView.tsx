@@ -1,11 +1,4 @@
 import { useEffect, useId, useState, type FormEvent } from 'react';
-import {
-  CaretRightIcon,
-  DotsThreeIcon,
-  PencilSimpleIcon,
-  PlusIcon,
-  TrashIcon,
-} from '@phosphor-icons/react';
 import { api } from '../api.ts';
 import { LIMITS } from '../../shared/limits.ts';
 import type { Channel } from '../../shared/schemas.ts';
@@ -18,6 +11,7 @@ import {
   GlassDropdownMenuSeparator,
   GlassDropdownMenuTrigger,
 } from '@/components/liquid-glass/glass-dropdown-menu';
+import { ChevronRightIcon, EllipsisIcon, PencilIcon, PlusIcon, TrashIcon } from './icons.tsx';
 import { Screen } from './Screen.tsx';
 import { ChannelPush } from './ChannelPush.tsx';
 import { ChannelSend } from './ChannelSend.tsx';
@@ -195,11 +189,11 @@ function ChannelDetail({
           action={
             <GlassDropdownMenu>
               <GlassDropdownMenuTrigger aria-label="Channel actions" className="w-10 !px-0">
-                <DotsThreeIcon size={22} />
+                <EllipsisIcon size={22} />
               </GlassDropdownMenuTrigger>
               <GlassDropdownMenuContent align="end">
                 <GlassDropdownMenuItem onSelect={onRename}>
-                  <PencilSimpleIcon />
+                  <PencilIcon />
                   Rename
                 </GlassDropdownMenuItem>
                 <GlassDropdownMenuSeparator />
@@ -427,7 +421,7 @@ function ChannelsScreens({
                     {channelSummary(channel, defaultRetentionDays)}
                   </span>
                 </div>
-                <CaretRightIcon size={15} className="shrink-0 text-ink-tertiary" />
+                <ChevronRightIcon size={15} className="shrink-0 text-ink-tertiary" />
               </button>
             </SwipeableRow>
           ))}

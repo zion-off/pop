@@ -1,3 +1,29 @@
+import {
+  ARROW_RIGHT,
+  BELL_SLASH_FILL,
+  CHECKMARK,
+  CHECKMARK_CIRCLE,
+  CHEVRON_BACKWARD,
+  CHEVRON_DOWN,
+  CHEVRON_RIGHT,
+  CHEVRON_UP,
+  DOCUMENT_ON_DOCUMENT,
+  ELLIPSIS,
+  EXCLAMATIONMARK_TRIANGLE,
+  EYE,
+  EYE_SLASH,
+  IPHONE,
+  LINK,
+  PENCIL,
+  PLUS,
+  PLUS_SQUARE,
+  SQUARE_AND_ARROW_UP,
+  TRASH,
+  XMARK,
+  XMARK_CIRCLE,
+  type SymbolGlyph,
+} from './symbols.ts';
+
 // SF Symbols square.stack and square.stack.fill, drawn with currentColor.
 // The body sits low in the glyph, so it is nudged up 1px to look centered on text.
 const VIEW_WIDTH = 20.2696;
@@ -134,3 +160,59 @@ export function RefreshIcon({ size = 20 }: { size?: number }) {
     </svg>
   );
 }
+
+// SF Symbols, drawn with currentColor. Each glyph sits centred in a square of SYMBOL_BOX units, the
+// same for all of them, so they keep their relative sizes: `size` sets the square, like a font
+// size. The box fits the largest glyph (square.and.arrow.up).
+const SYMBOL_BOX = 27;
+// SF Symbols draws the secondary layer of a hierarchical symbol at a quarter of the primary.
+const SECONDARY_OPACITY = 0.25;
+
+export type IconProps = { size?: number; className?: string };
+
+function symbolIcon(glyph: SymbolGlyph) {
+  const left = (glyph.width - SYMBOL_BOX) / 2;
+  const top = (glyph.height - SYMBOL_BOX) / 2;
+  return function SymbolIcon({ size = 20, className }: IconProps) {
+    return (
+      <svg
+        viewBox={`${left} ${top} ${SYMBOL_BOX} ${SYMBOL_BOX}`}
+        width={size}
+        height={size}
+        fill="currentColor"
+        aria-hidden="true"
+        className={className}
+      >
+        {glyph.secondaryPaths?.map((d) => (
+          <path key={d} d={d} opacity={SECONDARY_OPACITY} />
+        ))}
+        {glyph.paths.map((d) => (
+          <path key={d} d={d} />
+        ))}
+      </svg>
+    );
+  };
+}
+
+export const ArrowRightIcon = symbolIcon(ARROW_RIGHT);
+export const BellSlashFillIcon = symbolIcon(BELL_SLASH_FILL);
+export const CheckmarkIcon = symbolIcon(CHECKMARK);
+export const CheckmarkCircleIcon = symbolIcon(CHECKMARK_CIRCLE);
+export const ChevronBackwardIcon = symbolIcon(CHEVRON_BACKWARD);
+export const ChevronDownIcon = symbolIcon(CHEVRON_DOWN);
+export const ChevronRightIcon = symbolIcon(CHEVRON_RIGHT);
+export const ChevronUpIcon = symbolIcon(CHEVRON_UP);
+export const DocumentOnDocumentIcon = symbolIcon(DOCUMENT_ON_DOCUMENT);
+export const EllipsisIcon = symbolIcon(ELLIPSIS);
+export const ExclamationmarkTriangleIcon = symbolIcon(EXCLAMATIONMARK_TRIANGLE);
+export const EyeIcon = symbolIcon(EYE);
+export const EyeSlashIcon = symbolIcon(EYE_SLASH);
+export const IphoneIcon = symbolIcon(IPHONE);
+export const LinkIcon = symbolIcon(LINK);
+export const PencilIcon = symbolIcon(PENCIL);
+export const PlusIcon = symbolIcon(PLUS);
+export const PlusSquareIcon = symbolIcon(PLUS_SQUARE);
+export const SquareAndArrowUpIcon = symbolIcon(SQUARE_AND_ARROW_UP);
+export const TrashIcon = symbolIcon(TRASH);
+export const XmarkIcon = symbolIcon(XMARK);
+export const XmarkCircleIcon = symbolIcon(XMARK_CIRCLE);

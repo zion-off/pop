@@ -1,9 +1,9 @@
-import { DeviceMobileIcon, ExportIcon, PlusSquareIcon } from '@phosphor-icons/react';
+import { IphoneIcon, PlusSquareIcon, SquareAndArrowUpIcon } from './icons.tsx';
 
 const STEPS = [
-  { icon: ExportIcon, text: 'Tap the Share button in Safari.' },
+  { icon: SquareAndArrowUpIcon, text: 'Tap the Share button in Safari.' },
   { icon: PlusSquareIcon, text: 'Choose “Add to Home Screen”.' },
-  { icon: DeviceMobileIcon, text: 'Open the app from your Home Screen.' },
+  { icon: IphoneIcon, text: 'Open the app from your Home Screen.' },
 ] as const;
 
 export function InstallPrompt() {

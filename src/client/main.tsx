@@ -1,6 +1,5 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { IconContext } from '@phosphor-icons/react';
 import { GlassToaster } from '@/components/liquid-glass/glass-toast';
 import { App } from './App.tsx';
 import { DocumentationPage } from './documentation/DocumentationPage.tsx';
@@ -25,9 +24,7 @@ if (root === null) throw new Error('Missing #root element');
 
 createRoot(root).render(
   <StrictMode>
-    <IconContext.Provider value={{ weight: 'bold' }}>
-      {isDocumentationPath(window.location.pathname) ? <DocumentationPage /> : <App />}
-      <GlassToaster gather={false} />
-    </IconContext.Provider>
+    {isDocumentationPath(window.location.pathname) ? <DocumentationPage /> : <App />}
+    <GlassToaster gather={false} />
   </StrictMode>,
 );

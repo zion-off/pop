@@ -1,12 +1,17 @@
 import { useEffect, useState, type ComponentPropsWithoutRef, type ReactNode } from 'react';
-import { CaretLeftIcon, EyeIcon, EyeSlashIcon, WarningIcon } from '@phosphor-icons/react';
 import { Field, FieldLabel } from '@ui-sdk/react/field';
 import { GlassInput, GlassInputError } from '@/components/liquid-glass/glass-input';
 import { GlassTextarea } from '@/components/liquid-glass/glass-textarea';
 import { GlassTabs } from '@/components/liquid-glass/glass-tabs';
 import { GlassButton } from '@/components/liquid-glass/glass-button';
 import { toast } from '@/components/liquid-glass/glass-toast';
-import { RefreshIcon } from './icons.tsx';
+import {
+  ChevronBackwardIcon,
+  ExclamationmarkTriangleIcon,
+  EyeIcon,
+  EyeSlashIcon,
+  RefreshIcon,
+} from './icons.tsx';
 import { Switch as GlassSwitch } from '@/components/liquid-glass/controls/Switch';
 import {
   GlassDialog,
@@ -277,7 +282,7 @@ export function InlineLoadFailure({ error, onRetry }: RetryProps) {
 export function LoadFailure({ error, onRetry }: RetryProps) {
   return (
     <div className="grid justify-items-center gap-4 py-16 text-center">
-      <WarningIcon size={44} className="text-ink-tertiary" />
+      <ExclamationmarkTriangleIcon size={44} className="text-ink-tertiary" />
       <div className="grid gap-1">
         <p className="text-[20px] font-semibold text-ink">Unable to Load</p>
         <p className="max-w-xs text-[15px] text-ink-secondary">{error}</p>
@@ -413,7 +418,7 @@ export function SubpageHeader({ title, backLabel, onBack, action }: SubpageHeade
     <div className="grid min-h-11 grid-cols-[1fr_auto_1fr] items-center gap-2">
       <div className="flex justify-start">
         <Button variant="ghost" iconOnly aria-label={backLabel} onClick={onBack}>
-          <CaretLeftIcon size={22} />
+          <ChevronBackwardIcon size={22} />
         </Button>
       </div>
       {title === null ? (

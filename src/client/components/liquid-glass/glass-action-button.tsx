@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 
+import { ArrowRightIcon, CheckmarkIcon } from '../icons'
 import { GlassLayer, type GlassMaterial } from './glass-layer'
 import { sweepFrom, sweepPage, type SWEEP, type SweepFrom } from './glass-sweep'
 
@@ -108,22 +109,9 @@ const BEND: CSSProperties = { scale: 'var(--glass-bend, 1)' }
 const ease = 'duration-300 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none'
 
 const svg = { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true } as const
-// Optically centred: the head carries the weight, so the arrow sits one unit left of the
-// box centre and reads as centred in the droplet.
-const Arrow = () => (
-  <svg {...svg} strokeWidth="2">
-    <path d="M4 12h14" />
-    <path d="m11 5 7 7-7 7" />
-  </svg>
-)
 const Spinner = () => (
   <svg {...svg} strokeWidth="2.5" data-glass-spin="">
     <path d="M21 12a9 9 0 1 1-6.22-8.56" />
-  </svg>
-)
-const Check = () => (
-  <svg {...svg} strokeWidth="2.5">
-    <path data-glass-draw="" d="M4.5 12.75l6 6 9-13.5" />
   </svg>
 )
 
@@ -289,7 +277,7 @@ export function GlassActionButton({
       )}
       <span aria-hidden data-glass-drop="" className={`pointer-events-none absolute top-0 right-0 flex items-center justify-center transition-[translate] [&_svg]:shrink-0 ${ease} ${s.drop}`} style={{ ...BEND, translate: state === 'idle' ? undefined : `${-MERGED_SHIFT}px` }}>
         <span key={state} className="flex" {...swap}>
-          {state === 'pending' ? <Spinner /> : state === 'success' ? <Check /> : (icon ?? <Arrow />)}
+          {state === 'pending' ? <Spinner /> : state === 'success' ? <CheckmarkIcon /> : (icon ?? <ArrowRightIcon />)}
         </span>
       </span>
       <span className="sr-only">{children}</span>

@@ -2,6 +2,7 @@ import { Toast, ToastAction, ToastClose, ToastDescription, ToastRegion, ToastTit
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type CSSProperties, type FocusEvent, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
+import { CheckmarkCircleIcon, ChevronDownIcon, ChevronUpIcon, ExclamationmarkTriangleIcon, XmarkCircleIcon, XmarkIcon } from '../icons'
 import { getGlassEngine } from './engine'
 import { GlassButton } from './glass-button'
 import { GATHER, canGather, gatherPage } from './glass-gather'
@@ -481,7 +482,7 @@ function ToastHead({ shown, side, lift, title, less, clear, moved, onLess, onCle
   useEffect(() => {
     if (!shown) setClearing(false)
   }, [shown])
-  const icon = { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2.5, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true, className: 'pointer-events-none size-3' } as const
+  const icon = 'pointer-events-none size-3'
   const pill = `gap-0! transition-[padding] ${GLASS_REVEAL}`
   const fade = `transition-opacity duration-300 ease-out ${shown ? 'opacity-100' : 'opacity-0'}`
   return (
@@ -504,10 +505,8 @@ function ToastHead({ shown, side, lift, title, less, clear, moved, onLess, onCle
           {less !== undefined && (
             <GlassButton size="sm" tint={1} pull={false} aria-label={less} onClick={onLess} className={`${pill} ${clearing ? 'px-2.5!' : 'px-3.5!'}`}>
               <Face word={less} at="rest">
-                <svg {...icon}>
-                  {/* Towards the pile: the list folds up at the top of the screen, down at the bottom. */}
-                  <path d={side === 'top' ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'} />
-                </svg>
+                {/* Towards the pile: the list folds up at the top of the screen, down at the bottom. */}
+                {side === 'top' ? <ChevronUpIcon className={icon} /> : <ChevronDownIcon className={icon} />}
               </Face>
             </GlassButton>
           )}
@@ -524,9 +523,7 @@ function ToastHead({ shown, side, lift, title, less, clear, moved, onLess, onCle
             className={`${pill} ${clearing ? 'px-3.5!' : 'px-2.5!'}`}
           >
             <Face word={clear} at="reach">
-              <svg {...icon}>
-                <path d="M6 6l12 12M18 6L6 18" />
-              </svg>
+              <XmarkIcon className={icon} />
             </Face>
           </GlassButton>
         </Reaching.Provider>
@@ -698,9 +695,7 @@ function ToastCorner() {
       aria-label="Close"
       className="absolute -top-1.5 -left-1.5 z-[1] grid size-5.5 cursor-pointer place-items-center rounded-full bg-white text-neutral-600 opacity-0 shadow-[0_0_0_0.5px_rgb(0_0_0/0.12),0_2px_6px_rgb(0_0_0/0.12)] outline-none transition-[opacity,scale] duration-150 group-hover/toast:opacity-100 group-focus-visible/toast:opacity-100 group-has-[:focus-visible]/toast:opacity-100 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3291FF] active:scale-[0.92] motion-reduce:active:scale-100 group-[:not([data-front])]/toast:[visibility:var(--glass-toast-behind)] group-data-[ending-style]/toast:invisible! group-data-[glass-tone=dark]/toast:bg-neutral-800 group-data-[glass-tone=dark]/toast:text-neutral-300 group-data-[glass-tone=dark]/toast:shadow-[0_0_0_0.5px_rgb(255_255_255/0.2),0_2px_6px_rgb(0_0_0/0.3)] group-data-[glass-tone=dark]/toast:hover:text-white [@media(hover:none)]:opacity-100"
     >
-      <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.75} strokeLinecap="round" className="pointer-events-none size-2.5">
-        <path d="M6 6l12 12M18 6L6 18" />
-      </svg>
+      <XmarkIcon className="pointer-events-none size-2.5" />
     </ToastClose>
   )
 }
@@ -711,22 +706,13 @@ function TypeIcon() {
   const stroke = { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true } as const
   return (
     <>
-      <svg {...stroke} className={`${show} group-data-[type=success]/toast:block`}>
-        <circle cx="12" cy="12" r="9" opacity="0.35" />
-        <path data-glass-draw="" d="M8 12.5l2.75 2.75L16 9.5" />
-      </svg>
+      <CheckmarkCircleIcon className={`${show} group-data-[type=success]/toast:block`} />
       <svg {...stroke} className={`${show} group-data-[type=info]/toast:block`}>
         <circle cx="12" cy="12" r="9" opacity="0.35" />
         <path d="M12 11v5.5M12 7.75v.01" />
       </svg>
-      <svg {...stroke} className={`${show} group-data-[type=warning]/toast:block`}>
-        <path d="M12 4.5l8.5 14.5h-17z" opacity="0.35" />
-        <path d="M12 10.5v3.75M12 16.9v.01" />
-      </svg>
-      <svg {...stroke} className={`${show} group-data-[type=error]/toast:block`}>
-        <circle cx="12" cy="12" r="9" opacity="0.35" />
-        <path d="M9 9l6 6M15 9l-6 6" />
-      </svg>
+      <ExclamationmarkTriangleIcon className={`${show} group-data-[type=warning]/toast:block`} />
+      <XmarkCircleIcon className={`${show} group-data-[type=error]/toast:block`} />
       <svg {...stroke} data-glass-spin="" className={`${show} group-data-[type=loading]/toast:block`}>
         <circle cx="12" cy="12" r="9" opacity="0.2" />
         <path d="M21 12a9 9 0 0 0-9-9" />
