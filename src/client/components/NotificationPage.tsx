@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { api } from '../api.ts';
 import {
   closeNotification,
@@ -8,10 +8,12 @@ import {
   type Resource,
 } from '../hooks.ts';
 import { formatTime } from '../lib/format.ts';
+import { dismissFromTray } from '../lib/tray.ts';
 import { LIMITS } from '../../shared/limits.ts';
 import type { StoredNotification } from '../../shared/schemas.ts';
 import { ChannelSend, ChannelSendSkeleton } from './ChannelSend.tsx';
-import { TrashIcon } from './icons.tsx';
+import { LinkIcon, TrashIcon } from './icons.tsx';
+import { ExternalLink, LinkedText } from './LinkedText.tsx';
 import { Screen } from './Screen.tsx';
 import { Button, EmptyState, LoadFailure, SkeletonBar, SubpageHeader, useConfirm } from './ui.tsx';
 
@@ -44,6 +46,16 @@ function NotificationSkeleton() {
   );
 }
 
+// The link the sender attached, shown without its scheme.
+function NotificationLink({ url }: { url: string }) {
+  return (
+    <ExternalLink href={url} className="flex min-w-0 items-center gap-1.5 text-[15px]">
+      <LinkIcon size={18} className="shrink-0" />
+      <span className="truncate">{url.replace(/^https?:\/\//, '')}</span>
+    </ExternalLink>
+  );
+}
+
 function NotificationBody({ notification }: { notification: StoredNotification }) {
   return (
     <article className="grid gap-2">
@@ -51,8 +63,9 @@ function NotificationBody({ notification }: { notification: StoredNotification }
         {notification.title}
       </h1>
       <p className="text-[15px] whitespace-pre-wrap break-words text-ink-secondary">
-        {notification.message}
+        <LinkedText text={notification.message} />
       </p>
+      {notification.url !== null && <NotificationLink url={notification.url} />}
       <time className="text-[12px] text-ink-tertiary">
         {notification.channelName} · {formatTime(notification.createdAt)}
       </time>
@@ -117,6 +130,11 @@ export function NotificationPage({ id }: { id: number }) {
   // A notification deleted elsewhere stays in the resource after the failed reload.
   const notification = resource.errorStatus === NOT_FOUND ? null : resource.data;
   const confirm = useConfirm();
+
+  // Once it is open here, its system notification has been seen.
+  useEffect(() => {
+    void dismissFromTray(id);
+  }, [id]);
 
   const remove = () =>
     confirm.ask({

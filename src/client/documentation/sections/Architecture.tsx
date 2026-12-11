@@ -22,6 +22,11 @@ export function ArchitectureSection() {
           subscription is gone, and the server deletes it. A message written in the web app is
           pushed to every device except the sender's.
         </P>
+        <P>
+          Tapping a notification opens its link if it has one, and the message in the app if not.
+          Opening or deleting a message in the app, or clearing its channel, closes its notification
+          on that device.
+        </P>
       </Subsection>
 
       <Subsection title="Streaming">

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { api } from '../api.ts';
 import type { PagedNotifications } from '../hooks.ts';
 import {
   channelsLoader,
+  clearChannelNotifications,
   deleteNotification,
   navigateToRoute,
   openNotificationFromList,
@@ -140,7 +140,8 @@ function ChannelNotifications({
       description: 'This cannot be undone.',
       confirmLabel: 'Clear All',
       onConfirm: async () => {
-        await api.clearChannel(channel.id);
+        await clearChannelNotifications(channel.id);
+        // Also discards any page request still in flight, which would bring the cleared items back.
         paged.refresh();
       },
     });

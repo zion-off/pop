@@ -4,6 +4,7 @@ import { notificationPath, swMessageSchema } from '../shared/push.ts';
 import type { NotificationPage, StoredNotification } from '../shared/schemas.ts';
 import { ApiError, api } from './api.ts';
 import { readPushStatus } from './lib/push.ts';
+import { dismissChannelFromTray, dismissFromTray } from './lib/tray.ts';
 
 export type Resource<T> = {
   data: T | null;
@@ -126,19 +127,34 @@ export type PagedNotifications = {
   loadMore: () => void;
 };
 
-const notificationPageCache = new Map<string | null, NotificationPage>();
-const removalListeners = new Set<(id: number) => void>();
+type NotificationFilter = (item: StoredNotification) => boolean;
 
-// Deletes a notification and drops it from every list, mounted or cached, that shows it.
-export async function deleteNotification(id: number): Promise<void> {
-  await api.deleteNotification(id);
+const notificationPageCache = new Map<string | null, NotificationPage>();
+const removalListeners = new Set<(isRemoved: NotificationFilter) => void>();
+
+// Drops removed notifications from every list, mounted or cached, that shows them.
+function dropFromLists(isRemoved: NotificationFilter): void {
   for (const [channelId, page] of notificationPageCache) {
     notificationPageCache.set(channelId, {
       ...page,
-      items: page.items.filter((item) => item.id !== id),
+      items: page.items.filter((item) => !isRemoved(item)),
     });
   }
-  for (const listener of removalListeners) listener(id);
+  for (const listener of removalListeners) listener(isRemoved);
+}
+
+// Deletes a notification and removes it from the lists and the system tray.
+export async function deleteNotification(id: number): Promise<void> {
+  await api.deleteNotification(id);
+  dropFromLists((item) => item.id === id);
+  void dismissFromTray(id);
+}
+
+// Deletes every notification in a channel and removes them from the lists and the system tray.
+export async function clearChannelNotifications(channelId: string): Promise<void> {
+  await api.clearChannel(channelId);
+  dropFromLists((item) => item.channelId === channelId);
+  void dismissChannelFromTray(channelId);
 }
 
 export function usePagedNotifications(channelId: string | null): PagedNotifications {
@@ -192,8 +208,8 @@ export function usePagedNotifications(channelId: string | null): PagedNotificati
   }, [fetchPage, nextBefore]);
 
   useEffect(() => {
-    const onRemoved = (id: number) =>
-      setItems((previous) => previous.filter((item) => item.id !== id));
+    const onRemoved = (isRemoved: NotificationFilter) =>
+      setItems((previous) => previous.filter((item) => !isRemoved(item)));
     removalListeners.add(onRemoved);
     return () => {
       removalListeners.delete(onRemoved);
