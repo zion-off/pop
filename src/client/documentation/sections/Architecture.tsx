@@ -29,6 +29,23 @@ export function ArchitectureSection() {
         </P>
       </Subsection>
 
+      <Subsection title="Asking and answering">
+        <P>
+          An ask is stored like any message, with its card in a JSON <Code>action</Code> column. An
+          answer is a message too: its <Code>reply_to</Code> points at the ask, its{' '}
+          <Code>action</Code> holds the picked options and text, and its body is built from them so
+          every reader can show it. Answering marks the ask with <Code>answeredAt</Code> and inserts
+          the answer in one transaction, and the insert only runs if the mark was just made. So an
+          ask is answered once, even if two answers arrive together or the first is later deleted. A
+          unique index on the answer's <Code>reply_to</Code> backs this up.
+        </P>
+        <P>
+          Answers are not pushed. They reach the waiting CLI through the channel's stream, which the
+          CLI opens before it sends the ask so a quick answer is not missed. After a reconnect it
+          reads what it missed with <Code>after</Code>, like <Code>logs -f</Code>.
+        </P>
+      </Subsection>
+
       <Subsection title="Streaming">
         <P>
           There is one Durable Object per channel. It holds the channel's open WebSockets and writes

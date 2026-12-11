@@ -37,6 +37,10 @@ export function OverviewSection() {
               </>,
             ],
             [
+              'Ask',
+              'A message with a card: options to pick (one, or several), a field to type in, or both. A script sends one with pop ask and waits for the answer you give in the app.',
+            ],
+            [
               'Retention',
               'Messages are deleted after a number of days, set per channel with a default for the instance.',
             ],

@@ -18,8 +18,19 @@ const MESSAGE_EXAMPLE = `{
   "title": "deploys",
   "message": "release 1.4 is live",
   "url": "https://github.com/acme/app/releases/v1.4",
+  "replyTo": null,
+  "action": null,
   "createdAt": 1765399200000
 }`;
+
+const ACTION_EXAMPLE = `// an ask
+{ "type": "ask", "options": ["Approve", "Reject"], "input": { "label": "Reason" }, "closesAt": 1765399800000 }
+
+// one that allows picking several
+{ "type": "ask", "options": ["eu-west-1", "us-east-1", "ap-south-1"], "multiple": true }
+
+// its answer, in a message whose replyTo is the ask's id
+{ "type": "answer", "options": ["Approve"], "text": "after 5pm" }`;
 
 type Route = [method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, purpose: string];
 
@@ -67,7 +78,16 @@ const SESSION_ROUTES: { title: string; routes: Route[] }[] = [
     title: 'Messages',
     routes: [
       ['GET', '/api/notifications', 'Page through messages, newest first: ?channel=ID&before=ID.'],
-      ['GET', '/api/notifications/:id', 'Read one message.'],
+      [
+        'GET',
+        '/api/notifications/:id',
+        "Read one message: { notification, answer }. answer is the ask's answer, else null.",
+      ],
+      [
+        'POST',
+        '/api/notifications/:id/answer',
+        'Answer an ask: { options?, text? }. 400 if it does not fit the ask, 404 if the ask is gone, 409 if it already has an answer, 410 once it has closed.',
+      ],
       ['DELETE', '/api/notifications/:id', 'Delete one message.'],
     ],
   },
@@ -117,7 +137,24 @@ export function HttpApiSection() {
         <P>
           <Code>url</Code> is the attached link, or <Code>null</Code> when there is none.{' '}
           <Code>createdAt</Code> is Unix time in milliseconds, and <Code>id</Code> grows with every
-          message.
+          message. <Code>replyTo</Code> is the id of the message this one replies to, or{' '}
+          <Code>null</Code>; it becomes <Code>null</Code> if that message is deleted.
+        </P>
+        <P>
+          <Code>action</Code> is <Code>null</Code> on a plain message. An ask and its answer carry
+          one, and <Code>message</Code> still holds their text: the question, or the answer as it
+          reads, like <Code>Approve: after 5pm</Code>.
+        </P>
+        <CodeBlock code={ACTION_EXAMPLE} />
+        <P>
+          An ask has <Code>options</Code>, <Code>input</Code> or both, and closes at{' '}
+          <Code>closesAt</Code> if it has one. With options, an answer picks one of them, or one or
+          more if the ask has <Code>multiple</Code>. With options and a field, the text is optional;
+          with only a field, the text is the whole answer; with only options, there is no text.
+        </P>
+        <P>
+          Once an ask is answered it gets <Code>answeredAt</Code>, which stays even if the answer is
+          deleted, so an ask can only ever be answered once.
         </P>
       </Subsection>
 
@@ -137,6 +174,16 @@ export function HttpApiSection() {
               'string, optional',
               `An http or https link, up to ${LIMITS.url} characters. Tapping the notification opens it instead of the app.`,
             ],
+            [
+              <Code key="replyTo">replyTo</Code>,
+              'number, optional',
+              'The id of a message in the same channel that this one replies to. Ignored if there is no such message.',
+            ],
+            [
+              <Code key="ask">ask</Code>,
+              'object, optional',
+              `Makes the message an ask: { options?, multiple?, input?, closesIn? }. Up to ${LIMITS.askOptions} distinct options of up to ${LIMITS.askOption} characters, multiple to allow picking one or more of them, an input { label } of up to ${LIMITS.askLabel}, and closesIn in seconds, up to ${LIMITS.maxAskSeconds}. It needs options, an input, or both. Its push opens the card, not the link.`,
+            ],
           ]}
         />
         <CodeBlock
@@ -145,6 +192,11 @@ export function HttpApiSection() {
         <P>
           <Code>id</Code> is the new message's id, and <Code>delivered</Code> is how many devices
           the push service accepted the push for (0 when the channel's push is off).
+        </P>
+        <P>
+          To wait for an answer the way <Code>pop ask</Code> does, open the stream first, send the
+          ask, and watch for a message whose <Code>replyTo</Code> is its id and whose{' '}
+          <Code>action.type</Code> is <Code>answer</Code>.
         </P>
       </Subsection>
 

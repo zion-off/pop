@@ -1,4 +1,5 @@
 import { LIMITS } from '../../../shared/limits.ts';
+import { ANSWER_TEXT_MAX } from '../../../shared/schemas.ts';
 import { Code, P, Section, Table } from '../blocks.tsx';
 
 export function LimitsSection() {
@@ -13,6 +14,11 @@ export function LimitsSection() {
           ['Message body', `${LIMITS.message} characters`],
           ['Title', `${LIMITS.title} characters`],
           ['Link', `${LIMITS.url} characters`],
+          [
+            'Ask',
+            `${LIMITS.askOptions} options of ${LIMITS.askOption} characters, a field label of ${LIMITS.askLabel}, and a timeout of up to a week. Without a timeout, an ask stays open until it is answered.`,
+          ],
+          ['Answer text', `${ANSWER_TEXT_MAX} characters`],
           ['Request body for send', '32 KB'],
           ['Push title and body', `${LIMITS.pushTitle} and ${LIMITS.pushMessage} characters`],
           ['Retention', `1 to ${LIMITS.maxRetentionDays} days per channel, 30 by default`],
