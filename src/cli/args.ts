@@ -1,4 +1,6 @@
 import { parseArgs } from 'node:util';
+import { LIMITS } from '../shared/limits.ts';
+import { formatDuration, parseDuration } from './duration.ts';
 import { UsageError } from './errors.ts';
 import type { TailCount } from './tail.ts';
 
@@ -76,5 +78,67 @@ export function parseLogsArgs(argv: string[]): LogsArgs {
     follow: values.follow ?? false,
     json: values.json ?? false,
     help: values.help ?? false,
+  };
+}
+
+export interface AskArgs {
+  title?: string;
+  url?: string;
+  channel?: string;
+  options: string[];
+  multiple: boolean;
+  input?: string;
+  // In seconds, or null to wait for as long as it takes.
+  timeout: number | null;
+  json: boolean;
+  help: boolean;
+  message: string[];
+}
+
+export const DEFAULT_ASK_TIMEOUT = 600;
+
+// 0 means no timeout, which is returned as null.
+export function parseTimeout(value: string | undefined): number | null {
+  if (value === undefined) return DEFAULT_ASK_TIMEOUT;
+  const seconds = parseDuration(value);
+  if (seconds === null) {
+    throw new UsageError(`invalid --timeout '${value}' (use e.g. 30s, 10m or 2h, or 0 for none)`);
+  }
+  if (seconds > LIMITS.maxAskSeconds) {
+    throw new UsageError(`--timeout can be at most ${formatDuration(LIMITS.maxAskSeconds)}`);
+  }
+  return seconds === 0 ? null : seconds;
+}
+
+export function parseAskArgs(argv: string[]): AskArgs {
+  const { values, positionals } = parseArgs({
+    args: argv,
+    allowPositionals: true,
+    options: {
+      title: { type: 'string', short: 't' },
+      url: { type: 'string', short: 'u' },
+      channel: { type: 'string', short: 'c' },
+      option: { type: 'string', short: 'o', multiple: true },
+      multiple: { type: 'boolean', short: 'm' },
+      input: { type: 'string', short: 'i' },
+      timeout: { type: 'string' },
+      json: { type: 'boolean' },
+      help: { type: 'boolean', short: 'h' },
+    },
+  });
+  if (values.multiple === true && values.option === undefined) {
+    throw new UsageError('-m needs options to pick from (give them with -o)');
+  }
+  return {
+    title: nonEmpty(values.title),
+    url: nonEmpty(values.url),
+    channel: values.channel,
+    options: values.option ?? [],
+    multiple: values.multiple ?? false,
+    input: values.input,
+    timeout: parseTimeout(values.timeout),
+    json: values.json ?? false,
+    help: values.help ?? false,
+    message: positionals,
   };
 }

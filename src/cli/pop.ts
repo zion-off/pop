@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 import { realpathSync, renameSync, writeFileSync, chmodSync } from 'node:fs';
-import { PopApi } from './api.ts';
+import { ApiError, PopApi } from './api.ts';
 import { parseSendArgs } from './args.ts';
+import { ask } from './ask.ts';
 import { channelName, DEFAULT_CHANNEL, resolveKey, serverUrl } from './config.ts';
 import { configure, ensureServerUrl } from './configure.ts';
-import { FatalError, UsageError } from './errors.ts';
+import { FatalError, TIMED_OUT_EXIT, TimedOutError, UsageError } from './errors.ts';
 import { readMessage, readStdin } from './input.ts';
 import { deleteKey, KeystoreError, setKey } from './keystore.ts';
 import { logs } from './logs.ts';
@@ -14,6 +15,7 @@ const USAGE = `Usage: pop <command> [options]
 
 Commands:
   send [-c CHANNEL] [-t TITLE] [-u URL] [-q] [MESSAGE...]   Send a notification
+  ask [-c CHANNEL] [-o OPTION]... [-i LABEL] [MESSAGE...]   Ask a question and print the answer
   logs [-c CHANNEL] [-n N|all] [-f] [--json]                Print recent messages; -f keeps following
   config [url [URL]]                                        Show or set the server URL
   login [CHANNEL]                                           Store the channel's API key in the system keystore (or a private file)
@@ -22,6 +24,7 @@ Commands:
 
 With no MESSAGE, or with "-", send reads the message from standard input.
 With -u, tapping the notification opens URL instead of the app.
+Run 'pop ask --help' or 'pop logs --help' for their other options.
 
 Environment:
   POP_KEY       API key; takes precedence over the keystore
@@ -34,8 +37,12 @@ Examples:
   pop config url https://pop.example.com
   pop login deploys < keyfile
   pop send -c deploys -u https://github.com/acme/app/releases/v2 "released v2"
+  pop ask -c agent -o Approve -o Reject "Deploy v2 to production?"
   pop logs -c deploys -n 20 -f
 `;
+
+const BAD_REQUEST = 400;
+const USAGE_EXIT = 2;
 
 const HELP_FLAGS = new Set(['-h', '--help']);
 const SIMPLE_COMMANDS = new Set(['login', 'logout', 'update']);
@@ -101,6 +108,8 @@ async function main(): Promise<void> {
   switch (cmd) {
     case 'send':
       return send(rest);
+    case 'ask':
+      return ask(rest);
     case 'logs':
       return logs(rest);
     case 'config':
@@ -118,17 +127,22 @@ async function main(): Promise<void> {
       return;
     case undefined:
       process.stderr.write(USAGE);
-      process.exit(2);
+      process.exit(USAGE_EXIT);
     default:
       throw new UsageError(`unknown command '${cmd}'; try 'pop --help'`);
   }
 }
 
 main().catch((e: unknown) => {
-  if (e instanceof UsageError) fail(e.message, 2);
+  if (e instanceof UsageError) fail(e.message, USAGE_EXIT);
+  // The server turned down what the arguments asked for, like a fifth option.
+  if (e instanceof ApiError && e.status === BAD_REQUEST) fail(e.message, USAGE_EXIT);
   if (e instanceof FatalError) fail(e.message);
+  if (e instanceof TimedOutError) fail(e.message, TIMED_OUT_EXIT);
   if (e instanceof KeystoreError) fail(e.message);
   const code = (e as { code?: string }).code;
-  if (code?.startsWith('ERR_PARSE_ARGS')) fail(`${(e as Error).message}; try 'pop --help'`, 2);
+  if (code?.startsWith('ERR_PARSE_ARGS')) {
+    fail(`${(e as Error).message}; try 'pop --help'`, USAGE_EXIT);
+  }
   fail((e as Error).message);
 });

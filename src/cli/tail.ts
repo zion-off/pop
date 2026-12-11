@@ -33,3 +33,24 @@ export async function fetchAfter(page: PageFetcher, after: number): Promise<Stor
     cursor = result.next;
   }
 }
+
+// Pages backwards from the newest message, newest first, until one matches `found` or it reaches
+// `floor`. Returns what it read above `floor`, ending with the match if there is one.
+export async function fetchBackTo(
+  page: PageFetcher,
+  floor: number,
+  found: (message: StoredNotification) => boolean,
+): Promise<StoredNotification[]> {
+  const collected: StoredNotification[] = [];
+  let before: number | undefined;
+  for (;;) {
+    const result = await page({ before, limit: LIMITS.maxMessagePage });
+    for (const message of result.items) {
+      if (message.id <= floor) return collected;
+      collected.push(message);
+      if (found(message)) return collected;
+    }
+    if (result.next === null) return collected;
+    before = result.next;
+  }
+}

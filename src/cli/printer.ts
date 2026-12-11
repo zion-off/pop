@@ -4,7 +4,8 @@ const REMEMBERED_IDS = 1000;
 
 const CONTROL_CHARACTERS = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g;
 
-const printable = (text: string) => text.replace(CONTROL_CHARACTERS, '');
+// Strips control characters, which could rewrite the terminal, and keeps tabs and newlines.
+export const printable = (text: string) => text.replace(CONTROL_CHARACTERS, '');
 
 // Lines after the first are indented: the rest of a multi-line message, then the link, if any.
 export function formatMessage(message: StoredNotification): string {
