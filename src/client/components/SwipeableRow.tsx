@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useReducedMotion } from '../lib/motion.ts';
 
 const ACTION_WIDTH_PX = 84;
 const LOCK_THRESHOLD_PX = 14;
 const HORIZONTAL_RATIO = 2;
 const OPEN_THRESHOLD_PX = ACTION_WIDTH_PX / 2;
 const RUBBER_BAND_FACTOR = 0.25;
+const SWIPE_TRANSITION = 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1)';
 
 type DragAxis = 'none' | 'horizontal' | 'vertical';
 
@@ -37,16 +39,36 @@ export function SwipeableRow({
   onDelete: () => void;
   children: ReactNode;
 }) {
-  const [offset, setOffset] = useState(open ? -ACTION_WIDTH_PX : 0);
-  const [dragging, setDragging] = useState(false);
+  const reducedMotion = useReducedMotion();
+  const reducedMotionRef = useRef(reducedMotion);
+  reducedMotionRef.current = reducedMotion;
+
+  const contentRef = useRef<HTMLDivElement>(null);
+  const actionRef = useRef<HTMLDivElement>(null);
+  const offsetRef = useRef(open ? -ACTION_WIDTH_PX : 0);
   const dragRef = useRef<DragState | null>(null);
   const suppressClickRef = useRef(false);
 
-  useEffect(() => {
-    if (!dragging) {
-      setOffset(open ? -ACTION_WIDTH_PX : 0);
+  const applyOffset = useCallback((value: number, dragging: boolean) => {
+    const revealed = value < -2;
+    const action = actionRef.current;
+    if (action !== null) {
+      action.style.visibility = revealed ? 'visible' : 'hidden';
+      action.style.pointerEvents = revealed ? 'auto' : 'none';
     }
-  }, [dragging, open]);
+    const content = contentRef.current;
+    if (content !== null) {
+      content.style.transition = dragging || reducedMotionRef.current ? 'none' : SWIPE_TRANSITION;
+      content.style.transform = `translate3d(${value}px, 0, 0)`;
+    }
+  }, []);
+
+  useLayoutEffect(() => {
+    if (dragRef.current?.axis === 'horizontal') return;
+    const target = open ? -ACTION_WIDTH_PX : 0;
+    offsetRef.current = target;
+    applyOffset(target, false);
+  }, [open, reducedMotion, applyOffset]);
 
   function onPointerDown(event: React.PointerEvent<HTMLDivElement>) {
     if (event.button !== 0) return;
@@ -71,7 +93,6 @@ export function SwipeableRow({
       const intendsHorizontal = Math.abs(dx) > Math.abs(dy) * HORIZONTAL_RATIO && (open || dx < 0);
       if (intendsHorizontal) {
         drag.axis = 'horizontal';
-        setDragging(true);
         event.currentTarget.setPointerCapture(event.pointerId);
       } else {
         drag.axis = 'vertical';
@@ -80,7 +101,9 @@ export function SwipeableRow({
     }
 
     if (drag.axis !== 'horizontal') return;
-    setOffset(clampSwipeOffset(drag.startOffset + dx));
+    const next = clampSwipeOffset(drag.startOffset + dx);
+    offsetRef.current = next;
+    applyOffset(next, true);
   }
 
   function finishDrag(event: React.PointerEvent<HTMLDivElement>, cancelled: boolean) {
@@ -101,9 +124,10 @@ export function SwipeableRow({
       suppressClickRef.current = false;
     }, 0);
 
-    setDragging(false);
-    const shouldOpen = !cancelled && offset <= -OPEN_THRESHOLD_PX;
-    setOffset(shouldOpen ? -ACTION_WIDTH_PX : 0);
+    const shouldOpen = !cancelled && offsetRef.current <= -OPEN_THRESHOLD_PX;
+    const target = shouldOpen ? -ACTION_WIDTH_PX : 0;
+    offsetRef.current = target;
+    applyOffset(target, false);
     if (shouldOpen !== open) {
       onOpenChange(shouldOpen);
     }
@@ -122,18 +146,9 @@ export function SwipeableRow({
     }
   }
 
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const revealed = offset < -2;
-
   return (
     <li className="relative overflow-hidden bg-surface">
-      <div
-        className={
-          revealed
-            ? 'absolute inset-y-0 right-0 flex w-21 items-stretch'
-            : 'pointer-events-none invisible absolute inset-y-0 right-0 flex w-21 items-stretch'
-        }
-      >
+      <div ref={actionRef} className="absolute inset-y-0 right-0 flex w-21 items-stretch">
         <button
           type="button"
           disabled={disabled}
@@ -147,16 +162,12 @@ export function SwipeableRow({
       </div>
 
       <div
+        ref={contentRef}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={(event) => finishDrag(event, false)}
         onPointerCancel={(event) => finishDrag(event, true)}
         onClickCapture={onClickCapture}
-        style={{
-          transform: `translate3d(${offset}px, 0, 0)`,
-          transition:
-            dragging || reducedMotion ? 'none' : 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1)',
-        }}
         className="relative touch-pan-y select-none bg-surface"
       >
         {children}
