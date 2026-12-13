@@ -54,6 +54,8 @@ describe('request bodies', () => {
 
   it('requires a message and makes the title optional', () => {
     assert.equal(sendBodySchema.safeParse({ message: 'hi' }).success, true);
+    assert.equal(sendBodySchema.safeParse({ message: 'hi', push: false }).success, true);
+    assert.equal(sendBodySchema.safeParse({ message: 'hi', push: 'no' }).success, false);
     assert.equal(sendBodySchema.safeParse({ title: 'hi' }).success, false);
     assert.equal(sendBodySchema.safeParse({ message: '   ' }).success, false);
   });

@@ -25,10 +25,14 @@ export type SendResult = { id: number; delivered: number };
 // Whether a message is pushed, and to whom: every device, or every device but one.
 type PushPolicy = { kind: 'skip'; reason: string } | { kind: 'send'; exceptEndpoint?: string };
 
-function pushPolicy(pushEnabled: boolean, exceptEndpoint?: string): PushPolicy {
-  return pushEnabled
-    ? { kind: 'send', exceptEndpoint }
-    : { kind: 'skip', reason: 'channel push is off' };
+// The channel setting wins: a request can opt out of push (push: false) but never force it on.
+function pushPolicy(
+  pushEnabled: boolean,
+  { requested, exceptEndpoint }: { requested?: boolean; exceptEndpoint?: string } = {},
+): PushPolicy {
+  if (!pushEnabled) return { kind: 'skip', reason: 'channel push is off' };
+  if (requested === false) return { kind: 'skip', reason: 'push skipped by sender' };
+  return { kind: 'send', exceptEndpoint };
 }
 
 // What a push says about a stored notification. A missing link is left out rather than sent as null.
@@ -82,7 +86,7 @@ export class NotificationService {
   }
 
   async send(channel: AuthenticatedKey, input: SendBody): Promise<SendResult> {
-    return this.publish(channel, input, pushPolicy(channel.pushEnabled));
+    return this.publish(channel, input, pushPolicy(channel.pushEnabled, { requested: input.push }));
   }
 
   // Pushes to every device but the sender's own, which is already showing the message.
@@ -93,7 +97,11 @@ export class NotificationService {
   ): Promise<SendResult> {
     const channel = await this.channels.findRef(channelId);
     if (channel === null) throw new HttpError(404, 'Channel not found');
-    return this.publish(channel, input, pushPolicy(channel.pushEnabled, senderEndpoint));
+    return this.publish(
+      channel,
+      input,
+      pushPolicy(channel.pushEnabled, { requested: input.push, exceptEndpoint: senderEndpoint }),
+    );
   }
 
   private async publish(

@@ -91,6 +91,32 @@ describe('NotificationService.send', () => {
     assert.equal(broadcast.length, 1);
   });
 
+  it('stores and broadcasts but does not push when the sender opts out', async () => {
+    const { service, stored, pushed, broadcast } = setup();
+    const result = await service.send(channel(true), {
+      title: undefined,
+      message: 'quiet',
+      url: undefined,
+      push: false,
+    });
+    assert.deepEqual(result, { id: 42, delivered: 0 });
+    assert.equal(stored.length, 1);
+    assert.equal(pushed.length, 0);
+    assert.equal(broadcast.length, 1);
+  });
+
+  it('does not let a request force push on for a channel with push off', async () => {
+    const { service, pushed } = setup();
+    const result = await service.send(channel(false), {
+      title: undefined,
+      message: 'x',
+      url: undefined,
+      push: true,
+    });
+    assert.equal(result.delivered, 0);
+    assert.equal(pushed.length, 0);
+  });
+
   it('stores, pushes and broadcasts the link a message carries', async () => {
     const { service, stored, pushed, broadcast } = setup();
     const url = 'https://ci.example/runs/9';
@@ -145,6 +171,19 @@ describe('NotificationService.send', () => {
     });
     assert.deepEqual(result, { id: 42, delivered: 0 });
     assert.deepEqual(pushed, []);
+  });
+
+  it('does not push a message sent from the app when the sender opts out', async () => {
+    const { service, stored, pushed, broadcast } = setup();
+    const result = await service.sendFromApp(
+      'c1',
+      { message: 'hi', push: false },
+      'https://push.example/mine',
+    );
+    assert.deepEqual(result, { id: 42, delivered: 0 });
+    assert.equal(stored.length, 1);
+    assert.deepEqual(pushed, []);
+    assert.equal(broadcast.length, 1);
   });
 
   it('rejects a message sent from the app to an unknown channel', async () => {

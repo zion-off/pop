@@ -221,6 +221,7 @@ export const sendBodySchema = z.object({
   url: linkUrlSchema.max(LIMITS.url).optional(),
   replyTo: notificationIdSchema.optional(),
   ask: askBodySchema.optional(),
+  push: z.boolean().optional(),
 });
 export type SendBody = z.infer<typeof sendBodySchema>;
 
