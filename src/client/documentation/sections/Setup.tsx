@@ -1,7 +1,5 @@
 import { Code, CodeBlock, P, Section, SERVER_URL, Steps, Subsection, Table } from '../blocks.tsx';
 
-const KEYGEN = `node -e "crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign']).then(async p=>{const j=await crypto.subtle.exportKey('jwk',p.privateKey);console.log('SETUP_TOKEN='+Buffer.from(crypto.getRandomValues(new Uint8Array(24))).toString('base64url'));console.log('VAPID_PUBLIC_KEY='+Buffer.from(await crypto.subtle.exportKey('raw',p.publicKey)).toString('base64url'));console.log('VAPID_PRIVATE_KEY='+j.d)})"`;
-
 export function SetupSection() {
   return (
     <Section id="setup" title="Setup">
@@ -34,16 +32,18 @@ export function SetupSection() {
 
       <Subsection title="Running your own">
         <P>
-          You need a Cloudflare account with Workers, D1 and Durable Objects. The Deploy to
-          Cloudflare button in the repository README copies the repository to your GitHub account
-          and deploys it. Generate the keys first, because the setup page asks for them:
+          You need Node 24, pnpm and a Cloudflare account with Workers, D1 and Durable Objects. This
+          script checks your tools, forks the repository, logs you in to GitHub and Cloudflare,
+          generates the keys, deploys and sets up the CLI, one step at a time:
         </P>
-        <CodeBlock code={KEYGEN} />
+        <CodeBlock code="curl -fsSL https://pop.zzzzion.com/deploy.sh | sh" />
         <P>
-          Paste the three values on the setup page. The Worker takes its address from the request,
-          so that is all it needs. Passkeys are tied to the address, so register yours on the one
-          you plan to keep. A passkey made on <Code>workers.dev</Code> will not work on a custom
-          domain you add later.
+          It prints the setup token once. Running it again redeploys and keeps the existing secrets.
+        </P>
+        <P>
+          The Worker takes its address from the request, so that is all it needs. Passkeys are tied
+          to the address, so register yours on the one you plan to keep. A passkey made on{' '}
+          <Code>workers.dev</Code> will not work on a custom domain you add later.
         </P>
       </Subsection>
 

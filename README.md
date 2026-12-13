@@ -31,12 +31,8 @@ pop is self-hosted, so you run your own instance on Cloudflare.
 
 ## Deploy
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/zion-off/pop)
-
-The button copies this repository to your GitHub account and deploys it to your Cloudflare account. Generate the keys first, since the setup page asks for them:
+You need Node 24, pnpm and a Cloudflare account. This walks you through everything:
 
 ```sh
-node -e "crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign']).then(async p=>{const j=await crypto.subtle.exportKey('jwk',p.privateKey);console.log('SETUP_TOKEN='+Buffer.from(crypto.getRandomValues(new Uint8Array(24))).toString('base64url'));console.log('VAPID_PUBLIC_KEY='+Buffer.from(await crypto.subtle.exportKey('raw',p.publicKey)).toString('base64url'));console.log('VAPID_PRIVATE_KEY='+j.d)})"
+curl -fsSL https://pop.zzzzion.com/deploy.sh | sh
 ```
-
-Paste the three values on the setup page. Then open your instance, register a passkey with the setup token and create a channel.
