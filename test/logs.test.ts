@@ -240,7 +240,9 @@ describe('MessageStream', () => {
 
   it('reports the close code from the server', async () => {
     const { socket, stream } = await connected();
-    socket.dispatchEvent(new CloseEvent('close', { code: 1008, reason: 'access revoked' }));
+    socket.dispatchEvent(
+      Object.assign(new Event('close'), { code: 1008, reason: 'access revoked' }),
+    );
     assert.deepEqual(await stream.ended, { kind: 'closed', code: 1008, reason: 'access revoked' });
   });
 });

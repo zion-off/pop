@@ -153,7 +153,16 @@ describe('WebPushSender', () => {
       new Promise((_resolve, reject) => {
         const signal = init?.signal;
         assert.ok(signal instanceof AbortSignal);
-        signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+        // AbortSignal.timeout does not keep the event loop alive on every Node version.
+        const keepAlive = setTimeout(() => {}, 5_000);
+        signal.addEventListener(
+          'abort',
+          () => {
+            clearTimeout(keepAlive);
+            reject(signal.reason);
+          },
+          { once: true },
+        );
       });
 
     const sender = new WebPushSender(store, createVapid(), transport, 20);
