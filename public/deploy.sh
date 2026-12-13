@@ -267,6 +267,11 @@ if have pop; then
 
   title "First sign-in"
   info "In your browser: enter the setup token, register a passkey and create a channel."
+  if [ "$UPLOADED" = 1 ]; then
+    info "Setup token: $SETUP_TOKEN"
+  else
+    info "Use the setup token from your first deploy. It is not stored anywhere."
+  fi
   info "Copy the channel's API key. It is shown once."
   info "On iPhone, open the URL in Safari and add it to your Home Screen to get notifications."
   if confirm "Open $URL now?"; then
