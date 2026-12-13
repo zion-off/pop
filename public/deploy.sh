@@ -225,15 +225,6 @@ else
   ok "secrets uploaded"
 fi
 
-# ---------- setup token ----------
-
-printf '  %s\n' "$BAR"
-if [ "$UPLOADED" = 1 ]; then
-  title "Save your setup token"
-  info "The first sign-in asks for it. It is not stored anywhere else."
-  printf '  %s     %s%s%s\n' "$BAR" "$B" "$SETUP_TOKEN" "$Z"
-fi
-
 # ---------- pop CLI ----------
 
 title "pop CLI"
@@ -264,34 +255,34 @@ fi
 
 if have pop; then
   pop config url "$URL" >/dev/null 2>&1 && ok "pop points at $URL" || warn "could not set the URL" "run: pop config url $URL"
+fi
 
-  title "First sign-in"
-  info "In your browser: enter the setup token, register a passkey and create a channel."
-  if [ "$UPLOADED" = 1 ]; then
-    info "Setup token: $SETUP_TOKEN"
-  else
-    info "Use the setup token from your first deploy. It is not stored anywhere."
-  fi
-  info "Copy the channel's API key. It is shown once."
-  info "On iPhone, open the URL in Safari and add it to your Home Screen to get notifications."
-  if confirm "Open $URL now?"; then
-    { open "$URL" || xdg-open "$URL"; } >/dev/null 2>&1 || info "open it yourself: $URL"
-  fi
+title "First sign-in"
+info "On your phone, open $URL in Safari and add it to your Home Screen."
+info "Open it from the Home Screen, enter the setup token, register a passkey,"
+info "turn on notifications and create a channel. Copy its API key, it is shown once."
+if [ "$UPLOADED" = 1 ]; then
+  printf '  %s     %sSetup token: %s%s\n' "$BAR" "$B" "$SETUP_TOKEN" "$Z"
+  info "Save it now. It is not stored anywhere else."
+else
+  info "Use the setup token from your first deploy. It is not stored anywhere."
+fi
 
-  if confirm "Created a channel and copied its key?"; then
-    printf '  %s  Channel name: ' "$BAR"
-    read -r CHANNEL </dev/tty
-    if [ -n "$CHANNEL" ]; then
-      tty_run pop login "$CHANNEL" || warn "login did not complete" "run: pop login $CHANNEL"
-      if pop send -c "$CHANNEL" "pop is live" >/dev/null 2>&1; then
-        ok "sent a test message, check your device"
-      else
-        warn "could not send a test message" "run: pop send -c $CHANNEL \"hello\""
-      fi
+if ! have pop; then
+  info "later: pop login <channel>, then pop send -c <channel> \"hello\""
+elif confirm "Created a channel and copied its key?"; then
+  printf '  %s  Channel name: ' "$BAR"
+  read -r CHANNEL </dev/tty
+  if [ -n "$CHANNEL" ]; then
+    tty_run pop login "$CHANNEL" || warn "login did not complete" "run: pop login $CHANNEL"
+    if pop send -c "$CHANNEL" "pop is live" >/dev/null 2>&1; then
+      ok "sent a test message, check your device"
+    else
+      warn "could not send a test message" "run: pop send -c $CHANNEL \"hello\""
     fi
-  else
-    info "later: pop login <channel>, then pop send -c <channel> \"hello\""
   fi
+else
+  info "later: pop login <channel>, then pop send -c <channel> \"hello\""
 fi
 
 outro "$G" "Done. Your instance is at $URL"
