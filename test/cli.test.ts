@@ -3,6 +3,11 @@ import { describe, it } from 'node:test';
 import { parseSendArgs } from '../src/cli/args.ts';
 
 describe('parseSendArgs', () => {
+  it('parses --no-push and defaults it to false', () => {
+    assert.equal(parseSendArgs(['--no-push', 'hi']).noPush, true);
+    assert.equal(parseSendArgs(['hi']).noPush, false);
+  });
+
   it('collects title, flags and message words', () => {
     const a = parseSendArgs(['-t', 'Deploy', '-q', 'all', 'done']);
     assert.equal(a.title, 'Deploy');

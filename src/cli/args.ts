@@ -10,6 +10,7 @@ export interface SendArgs {
   channel?: string;
   message: string[];
   quiet: boolean;
+  noPush: boolean;
   help: boolean;
 }
 
@@ -25,6 +26,7 @@ export function parseSendArgs(argv: string[]): SendArgs {
       url: { type: 'string', short: 'u' },
       channel: { type: 'string', short: 'c' },
       quiet: { type: 'boolean', short: 'q' },
+      'no-push': { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
     },
   });
@@ -34,6 +36,7 @@ export function parseSendArgs(argv: string[]): SendArgs {
     channel: values.channel,
     message: positionals,
     quiet: values.quiet ?? false,
+    noPush: values['no-push'] ?? false,
     help: values.help ?? false,
   };
 }

@@ -14,16 +14,17 @@ import { promptSecret } from './prompt.ts';
 const USAGE = `Usage: pop <command> [options]
 
 Commands:
-  send [-c CHANNEL] [-t TITLE] [-u URL] [-q] [MESSAGE...]   Send a notification
-  ask [-c CHANNEL] [-o OPTION]... [-i LABEL] [MESSAGE...]   Ask a question and print the answer
-  logs [-c CHANNEL] [-n N|all] [-f] [--json]                Print recent messages; -f keeps following
-  config [url [URL]]                                        Show or set the server URL
-  login [CHANNEL]                                           Store the channel's API key in the system keystore (or a private file)
-  logout [CHANNEL]                                          Remove the channel's stored API key
-  update                                                    Replace this CLI with the latest version
+  send [-c CHANNEL] [-t TITLE] [-u URL] [-q] [--no-push] [MESSAGE...]  Send a notification
+  ask [-c CHANNEL] [-o OPTION]... [-i LABEL] [MESSAGE...]             Ask a question and print the answer
+  logs [-c CHANNEL] [-n N|all] [-f] [--json]                          Print recent messages; -f keeps following
+  config [url [URL]]                                                  Show or set the server URL
+  login [CHANNEL]                                                     Store the channel's API key in the system keystore (or a private file)
+  logout [CHANNEL]                                                    Remove the channel's stored API key
+  update                                                              Replace this CLI with the latest version
 
 With no MESSAGE, or with "-", send reads the message from standard input.
 With -u, tapping the notification opens URL instead of the app.
+With --no-push, the message is stored and streamed but no push notification is sent.
 Run 'pop ask --help' or 'pop logs --help' for their other options.
 
 Environment:
@@ -60,7 +61,12 @@ async function send(argv: string[]): Promise<void> {
   }
   const api = new PopApi(serverUrl(), resolveKey(channelName(args.channel)));
   const message = await readMessage(args.message);
-  const id = await api.send({ message, title: args.title, url: args.url });
+  const id = await api.send({
+    message,
+    title: args.title,
+    url: args.url,
+    ...(args.noPush ? { push: false } : {}),
+  });
   if (!args.quiet) process.stdout.write(`${id}\n`);
 }
 
