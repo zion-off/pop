@@ -86,10 +86,10 @@ title "Checking tools"
 have git || die "git is missing" "install git, then run this again"
 ok "git"
 
-if have node && [ "$(node -p 'process.versions.node.split(".")[0]')" -ge 24 ]; then
+if have node && node -p 'const [a, b] = process.versions.node.split(".").map(Number); process.exit(a > 22 || (a === 22 && b >= 12) ? 0 : 1)' >/dev/null 2>&1; then
   ok "node $(node -v)"
 else
-  die "Node.js 24 or newer is required" "install it from https://nodejs.org (or: nvm install 24), then run this again"
+  die "Node.js 22.12 or newer is required" "install it from https://nodejs.org (or: nvm install --lts), then run this again"
 fi
 
 if ! have pnpm; then
@@ -190,7 +190,7 @@ crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign']).then(
   console.log(JSON.stringify({
     SETUP_TOKEN:b(crypto.getRandomValues(new Uint8Array(24))),
     VAPID_PUBLIC_KEY:b(await crypto.subtle.exportKey('raw',p.publicKey)),
-    VAPID_PRIVATE_KEY:j.d}))})" >"$TMP/secrets.json" 2>/dev/null || die "could not generate keys" "check that node 24 works: node -v"
+    VAPID_PRIVATE_KEY:j.d}))})" >"$TMP/secrets.json" 2>/dev/null || die "could not generate keys" "check that node works: node -v"
 chmod 600 "$TMP/secrets.json"
 SETUP_TOKEN=$(node -p "require('$TMP/secrets.json').SETUP_TOKEN")
 ok "generated a Web Push key pair and a setup token"

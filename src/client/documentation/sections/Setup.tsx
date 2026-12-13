@@ -6,7 +6,7 @@ export function SetupSection() {
       <Subsection title="Getting started">
         <Steps>
           <li>
-            Install the CLI. You need Node 24 or newer and curl.
+            Install the CLI. You need Node 22 or newer and curl.
             <CodeBlock code={`curl -fsSL ${SERVER_URL}/install.sh | POP_URL=${SERVER_URL} sh`} />
           </li>
           <li>
@@ -32,9 +32,9 @@ export function SetupSection() {
 
       <Subsection title="Running your own">
         <P>
-          You need Node 24, pnpm and a Cloudflare account with Workers, D1 and Durable Objects. This
-          script checks your tools, forks the repository, logs you in to GitHub and Cloudflare,
-          generates the keys, deploys and sets up the CLI, one step at a time:
+          You need Node 22.12 or newer, pnpm and a Cloudflare account with Workers, D1 and Durable
+          Objects. This script checks your tools, forks the repository, logs you in to GitHub and
+          Cloudflare, generates the keys, deploys and sets up the CLI, one step at a time:
         </P>
         <CodeBlock code="curl -fsSL https://pop.zzzzion.com/deploy.sh | sh" />
         <P>
