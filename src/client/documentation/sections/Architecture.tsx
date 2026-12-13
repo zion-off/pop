@@ -14,8 +14,9 @@ export function ArchitectureSection() {
         <P>
           A send is authenticated by its API key and rate limited per key. The message is inserted
           into D1, then two things happen in parallel: a Web Push goes to every subscribed device
-          (unless the channel has push off), and the message is handed to the channel's Durable
-          Object. A failure in the Durable Object is logged and does not fail the send.
+          (unless the channel has push off or the sender sent push: false), and the message is
+          handed to the channel's Durable Object. A failure in the Durable Object is logged and does
+          not fail the send.
         </P>
         <P>
           Pushes use the Web Push protocol with VAPID keys. The push service tells the server when a

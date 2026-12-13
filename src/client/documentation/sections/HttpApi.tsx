@@ -180,6 +180,11 @@ export function HttpApiSection() {
               'The id of a message in the same channel that this one replies to. Ignored if there is no such message.',
             ],
             [
+              <Code key="push">push</Code>,
+              'boolean, optional',
+              'Send false to skip the push for this message. It is still stored and streamed, and delivered is 0. It cannot turn push on for a channel where it is off. Servers from before this field ignore it and push anyway.',
+            ],
+            [
               <Code key="ask">ask</Code>,
               'object, optional',
               `Makes the message an ask: { options?, multiple?, input?, closesIn? }. Up to ${LIMITS.askOptions} distinct options of up to ${LIMITS.askOption} characters, multiple to allow picking one or more of them, an input { label } of up to ${LIMITS.askLabel}, and closesIn in seconds, up to ${LIMITS.maxAskSeconds}. It needs options, an input, or both. Its push opens the card, not the link.`,

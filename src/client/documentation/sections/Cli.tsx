@@ -16,7 +16,9 @@ export function CliSection() {
           head={['Command', 'What it does']}
           rows={[
             [
-              <Code key="send">send [-c CHANNEL] [-t TITLE] [-u URL] [-q] [MESSAGE...]</Code>,
+              <Code key="send">
+                send [-c CHANNEL] [-t TITLE] [-u URL] [-q] [--no-push] [MESSAGE...]
+              </Code>,
               'Send a message.',
             ],
             [
@@ -51,7 +53,9 @@ export function CliSection() {
           Takes the message from its arguments or from standard input (no message, or a lone{' '}
           <Code>-</Code>), and prints the message id. <Code>-q</Code> hides the id, <Code>-t</Code>{' '}
           sets the title, and <Code>-u</Code> (<Code>--url</Code>) attaches a link. Tapping the
-          notification opens the link instead of the app.
+          notification opens the link instead of the app. <Code>--no-push</Code> sends no push
+          notification: the message is still stored and streamed, and the channel's push setting
+          still applies. <Code>ask</Code> always pushes.
         </P>
         <CodeBlock
           code={`pop send -c deploys "build finished"\npop send -c deploys -u https://ci.example.com/runs/812 "build failed"\nmake 2>&1 | tail -n 5 | pop send -c deploys -t make`}
