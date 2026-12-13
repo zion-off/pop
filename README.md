@@ -31,7 +31,7 @@ pop is self-hosted, so you run your own instance on Cloudflare.
 
 ## Deploy
 
-You need Node 22.12 or newer, pnpm and a Cloudflare account. This walks you through everything:
+You need Node 22.18 or newer, pnpm and a Cloudflare account. This walks you through everything:
 
 ```sh
 curl -fsSL https://pop.zzzzion.com/deploy.sh | sh

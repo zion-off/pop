@@ -32,7 +32,7 @@ export function SetupSection() {
 
       <Subsection title="Running your own">
         <P>
-          You need Node 22.12 or newer, pnpm and a Cloudflare account with Workers, D1 and Durable
+          You need Node 22.18 or newer, pnpm and a Cloudflare account with Workers, D1 and Durable
           Objects. This script checks your tools, forks the repository, logs you in to GitHub and
           Cloudflare, generates the keys, deploys and sets up the CLI, one step at a time:
         </P>

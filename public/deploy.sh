@@ -86,10 +86,10 @@ title "Checking tools"
 have git || die "git is missing" "install git, then run this again"
 ok "git"
 
-if have node && node -p 'const [a, b] = process.versions.node.split(".").map(Number); process.exit(a > 22 || (a === 22 && b >= 12) ? 0 : 1)' >/dev/null 2>&1; then
+if have node && node -p 'const [a, b] = process.versions.node.split(".").map(Number); process.exit(a > 22 || (a === 22 && b >= 18) ? 0 : 1)' >/dev/null 2>&1; then
   ok "node $(node -v)"
 else
-  die "Node.js 22.12 or newer is required" "install it from https://nodejs.org (or: nvm install --lts), then run this again"
+  die "Node.js 22.18 or newer is required" "install it from https://nodejs.org (or: nvm install --lts), then run this again"
 fi
 
 if ! have pnpm; then
