@@ -17,7 +17,15 @@ import { CopyButton } from './CopyButton.tsx';
 import { LinkIcon, TrashIcon } from './icons.tsx';
 import { ExternalLink, LinkedText } from './LinkedText.tsx';
 import { Screen } from './Screen.tsx';
-import { Button, EmptyState, LoadFailure, SkeletonBar, SubpageHeader, useConfirm } from './ui.tsx';
+import {
+  Button,
+  EmptyState,
+  LoadFailure,
+  CONTENT_MAX_WIDTH,
+  SkeletonBar,
+  SubpageHeader,
+  useConfirm,
+} from './ui.tsx';
 
 const NOT_FOUND = 404;
 
@@ -26,15 +34,17 @@ const NOT_FOUND = 404;
 function NotificationSkeleton() {
   return (
     <>
-      <div role="status" aria-label="Loading notification" className="grid gap-2">
-        <div className="flex h-[25px] items-center">
-          <SkeletonBar width="55%" height={18} />
-        </div>
-        <div className="flex h-[22.5px] items-center">
-          <SkeletonBar width="80%" height={14} />
-        </div>
-        <div className="flex h-[18px] items-center">
-          <SkeletonBar width="35%" height={11} />
+      <div className={CONTENT_MAX_WIDTH}>
+        <div role="status" aria-label="Loading notification" className="grid gap-2">
+          <div className="flex h-[25px] items-center">
+            <SkeletonBar width="55%" height={18} />
+          </div>
+          <div className="flex h-[22.5px] items-center">
+            <SkeletonBar width="80%" height={14} />
+          </div>
+          <div className="flex h-[18px] items-center">
+            <SkeletonBar width="35%" height={11} />
+          </div>
         </div>
       </div>
       <ChannelSendSkeleton prefilledTitle />
@@ -117,11 +127,10 @@ function NotificationContent({ resource, view, onBack }: ContentProps) {
   if (view !== null) {
     return (
       <>
-        <NotificationBody notification={view.notification} />
-        {/* Full width on a phone, and no wider than a phone's on larger screens. */}
-        <div className="w-full sm:max-w-md">
-          <ReplyOrAnswer view={view} onStale={resource.reload} />
+        <div className={CONTENT_MAX_WIDTH}>
+          <NotificationBody notification={view.notification} />
         </div>
+        <ReplyOrAnswer view={view} onStale={resource.reload} />
       </>
     );
   }

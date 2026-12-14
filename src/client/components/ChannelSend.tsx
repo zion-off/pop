@@ -5,6 +5,7 @@ import { LIMITS } from '../../shared/limits.ts';
 import { currentPushEndpoint } from '../lib/push.ts';
 import {
   Button,
+  CONTENT_MAX_WIDTH,
   ConfirmableLabel,
   ConfirmationStatus,
   ErrorBanner,
@@ -57,7 +58,7 @@ export function ChannelSend({ channelId, initialTitle = '', replyTo, onSent }: P
 
   return (
     <GroupSection title={SECTION_TITLE}>
-      <form onSubmit={submit} className="grid gap-3 py-3">
+      <form onSubmit={submit} className={`grid gap-3 py-3 ${CONTENT_MAX_WIDTH}`}>
         <FieldInput
           aria-label="Title"
           placeholder="Title"
@@ -105,7 +106,7 @@ export function ChannelSendSkeleton({ prefilledTitle }: { prefilledTitle: boolea
   return (
     <div aria-hidden="true">
       <GroupSection title={SECTION_TITLE}>
-        <div className="grid gap-3 py-3">
+        <div className={`grid gap-3 py-3 ${CONTENT_MAX_WIDTH}`}>
           <div className="flex" style={{ gap: DROPLET_GAP }}>
             <div className="min-w-0 flex-1">
               <SkeletonBar width="100%" height={FIELD_HEIGHT} radius={PILL} />

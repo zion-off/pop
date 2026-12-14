@@ -10,7 +10,7 @@ import {
   type StoredNotification,
 } from '../../shared/schemas.ts';
 import { CheckmarkIcon } from './icons.tsx';
-import { Button, ErrorBanner, FieldInput, GroupSection } from './ui.tsx';
+import { Button, CONTENT_MAX_WIDTH, ErrorBanner, FieldInput, GroupSection } from './ui.tsx';
 
 const SECTION_TITLE = 'Answer';
 const CONFLICT = 409;
@@ -209,5 +209,9 @@ export function AskCard({ askId, ask, answer, onStale }: Props) {
     );
   };
 
-  return <GroupSection title={SECTION_TITLE}>{body()}</GroupSection>;
+  return (
+    <GroupSection title={SECTION_TITLE}>
+      <div className={CONTENT_MAX_WIDTH}>{body()}</div>
+    </GroupSection>
+  );
 }

@@ -296,6 +296,10 @@ export function GroupSection({ title, headerAction, children }: GroupSectionProp
   );
 }
 
+// The widest a form or its text grows on larger screens, so one wide screen doesn't stretch a
+// line of text or a field across the whole window.
+export const CONTENT_MAX_WIDTH = 'sm:max-w-xl';
+
 type RetryProps = { error: string; onRetry: () => void };
 
 export function InlineLoadFailure({ error, onRetry }: RetryProps) {
