@@ -7,7 +7,9 @@ export function SetupSection() {
         <Steps>
           <li>
             Install the CLI. You need Node 22 or newer and curl.
-            <CodeBlock code={`curl -fsSL ${SERVER_URL}/install.sh | POP_URL=${SERVER_URL} sh`} />
+            <CodeBlock
+              code={`curl -fsSL https://raw.githubusercontent.com/zion-off/pop/main/install.sh | sh`}
+            />
           </li>
           <li>
             Open this instance in Safari and add it to your Home Screen. Open it from there,
@@ -36,7 +38,7 @@ export function SetupSection() {
           Objects. This script checks your tools, forks the repository, logs you in to GitHub and
           Cloudflare, generates the keys, deploys and sets up the CLI, one step at a time:
         </P>
-        <CodeBlock code="curl -fsSL https://pop.zzzzion.com/deploy.sh | sh" />
+        <CodeBlock code="curl -fsSL https://raw.githubusercontent.com/zion-off/pop/main/deploy.sh | sh" />
         <P>
           It prints the setup token once. Running it again redeploys and keeps the existing secrets.
         </P>

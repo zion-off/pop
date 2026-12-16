@@ -1,6 +1,6 @@
 #!/bin/sh
 # Deploys your own pop instance to Cloudflare, step by step.
-#   curl -fsSL https://pop.zzzzion.com/deploy.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/zion-off/pop/main/deploy.sh | sh
 # Environment:
 #   POP_REPO  Repository to fork (default zion-off/pop)
 #   POP_DIR   Directory to clone into (default ./pop)
@@ -240,9 +240,9 @@ POP_BIN="${POP_INSTALL_DIR:-$HOME/.local/bin}"
 PATH="$POP_BIN:$PATH"
 if have pop; then
   ok "pop is already installed"
-elif confirm "Install the pop CLI from your instance?"; then
-  while ! spin "installing pop" sh -c "curl -fsSL '$URL/install.sh' | POP_URL='$URL' sh"; do
-    retry_or_die "could not install the CLI" "run: curl -fsSL $URL/install.sh | POP_URL=$URL sh"
+elif confirm "Install the pop CLI?"; then
+  while ! spin "installing pop" sh -c "curl -fsSL 'https://raw.githubusercontent.com/zion-off/pop/main/install.sh' | sh"; do
+    retry_or_die "could not install the CLI" "run: curl -fsSL https://raw.githubusercontent.com/zion-off/pop/main/install.sh | sh"
   done
   ok "installed pop into $POP_BIN"
   case ":$ORIG_PATH:" in
@@ -250,7 +250,7 @@ elif confirm "Install the pop CLI from your instance?"; then
     *) warn "$POP_BIN is not on your PATH" "add it to your shell profile: export PATH=\"$POP_BIN:\$PATH\"" ;;
   esac
 else
-  info "skipped; install later with: curl -fsSL $URL/install.sh | POP_URL=$URL sh"
+  info "skipped; install later with: curl -fsSL https://raw.githubusercontent.com/zion-off/pop/main/install.sh | sh"
 fi
 
 if have pop; then

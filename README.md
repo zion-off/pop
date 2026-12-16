@@ -34,5 +34,5 @@ pop is self-hosted, so you run your own instance on Cloudflare.
 You need Node 22.18 or newer, pnpm and a Cloudflare account. This walks you through everything:
 
 ```sh
-curl -fsSL https://pop.zzzzion.com/deploy.sh | sh
+curl -fsSL https://raw.githubusercontent.com/zion-off/pop/main/deploy.sh | sh
 ```
