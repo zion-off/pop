@@ -5,6 +5,13 @@ on:
     branches: [main] # must be the branch the deploy role trusts
     paths-ignore:
       - README.md
+      - docs.html
+      - src/client/documentation/**
+      - src/cli/**
+      - install.sh
+      - deploy.sh
+      - .github/workflows/docs.yml
+      - .github/workflows/release.yml
   workflow_dispatch:
 
 permissions:
