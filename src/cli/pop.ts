@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { createHash } from 'node:crypto';
 import { realpathSync, renameSync, writeFileSync, chmodSync } from 'node:fs';
 import { ApiError, PopApi } from './api.ts';
 import { parseSendArgs } from './args.ts';
@@ -21,6 +22,7 @@ Commands:
   login [CHANNEL]                                                     Store the channel's API key in the system keystore (or a private file)
   logout [CHANNEL]                                                    Remove the channel's stored API key
   update                                                              Replace this CLI with the latest version
+  --version                                                           Print the version
 
 With no MESSAGE, or with "-", send reads the message from standard input.
 With -u, tapping the notification opens URL instead of the app.
@@ -88,21 +90,54 @@ function logout(argv: string[]): void {
   if (!deleteKey(channel)) throw new Error(`no stored key for channel '${channel}'`);
 }
 
+declare const __POP_VERSION__: string | undefined;
+const VERSION = typeof __POP_VERSION__ === 'undefined' ? 'dev' : __POP_VERSION__;
+
+const RELEASES = 'https://github.com/zion-off/pop/releases';
+
+async function fetchOk(url: string, init?: RequestInit): Promise<Response> {
+  const res = await fetch(url, init).catch((e: Error) => {
+    throw new Error(`cannot reach github.com: ${e.message}`);
+  });
+  if (!res.ok && !(init?.redirect === 'manual' && res.status >= 300 && res.status < 400)) {
+    throw new Error(`download failed (${res.status})`);
+  }
+  return res;
+}
+
+async function latestTag(): Promise<string> {
+  const res = await fetchOk(`${RELEASES}/latest`, { redirect: 'manual' });
+  const tag = res.headers.get('location')?.split('/tag/')[1];
+  if (!tag) throw new Error('could not find the latest release');
+  return tag;
+}
+
 async function update(argv: string[]): Promise<void> {
   if (argv.length > 0) throw new UsageError('usage: pop update');
   const self = realpathSync(process.argv[1]);
   if (self.endsWith('.ts')) throw new Error('running from source; update with git instead');
-  const base = serverUrl();
-  const res = await fetch(`${base}/pop`).catch((e: Error) => {
-    throw new Error(`cannot reach ${base}: ${e.message}`);
-  });
-  if (!res.ok) throw new Error(`download failed (${res.status})`);
-  const code = await res.text();
-  if (!code.startsWith('#!')) throw new Error('downloaded file is not the pop CLI');
+  const latest = await latestTag();
+  if (latest === `v${VERSION}`) {
+    process.stderr.write(`pop ${VERSION} is already the latest\n`);
+    return;
+  }
+  const base = `${RELEASES}/download/${latest}`;
+  const code = Buffer.from(await (await fetchOk(`${base}/pop`)).arrayBuffer());
+  const sums = await (await fetchOk(`${base}/checksums.txt`)).text();
+  const want = sums
+    .split('\n')
+    .find((line) => line.endsWith('  pop'))
+    ?.split(' ')[0];
+  if (want !== createHash('sha256').update(code).digest('hex')) {
+    throw new Error('checksum mismatch; not updating');
+  }
+  if (!code.subarray(0, 2).equals(Buffer.from('#!')))
+    throw new Error('downloaded file is not the pop CLI');
   const tmp = `${self}.new`;
   writeFileSync(tmp, code);
   chmodSync(tmp, 0o755);
   renameSync(tmp, self);
+  process.stderr.write(`updated pop ${VERSION} -> ${latest.replace(/^v/, '')}\n`);
 }
 
 async function main(): Promise<void> {
@@ -126,6 +161,10 @@ async function main(): Promise<void> {
       return logout(rest);
     case 'update':
       return update(rest);
+    case '-v':
+    case '--version':
+      process.stdout.write(`${VERSION}\n`);
+      return;
     case '-h':
     case '--help':
     case 'help':
