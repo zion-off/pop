@@ -17,7 +17,7 @@ pop ask --channel agent --option Ship --option Wait "Deploy?"   # wait for your 
 
 Messages go to a named channel. pop keeps them for a while, sends a push notification to your phone if you turn that on, and streams them live to anything watching the channel.
 
-pop is self-hosted, so you run your own instance on Cloudflare.
+pop is self-hosted, so you run your own instance on Cloudflare. The documentation is at https://zion-off.github.io/pop/.
 
 ## Features
 

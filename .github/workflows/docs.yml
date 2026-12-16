@@ -1,0 +1,41 @@
+name: docs
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - docs.html
+      - src/client/documentation/**
+      - src/client/styles.css
+      - src/shared/**
+      - vite.docs.config.ts
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26'
+      - run: npm install -g pnpm@11.5.0
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:docs
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist/docs
+      - id: deployment
+        uses: actions/deploy-pages@v4
