@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-export const SERVER_URL = window.location.origin;
+export const SERVER_URL = 'https://pop.example.com';
 
 export function Section({
   id,

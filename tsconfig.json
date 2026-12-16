@@ -14,7 +14,8 @@
     "scripts",
     "vite.config.ts",
     "vite.mock.config.ts",
-    "vite.sw.config.ts"
+    "vite.sw.config.ts",
+    "vite.docs.config.ts"
   ],
   "exclude": ["src/client/sw.ts"]
 }
