@@ -15,6 +15,7 @@ export const withContainer = createMiddleware<AppEnv>(async (c, next) => {
   await ensureSchema(c.env.DB);
   c.set('container', createContainer(c.env, c.req.url));
   await next();
+  if (c.res.status !== 101) c.header('Cache-Control', 'no-store');
 });
 
 // Cookies are SameSite=Strict already. Requiring the exact origin on writes

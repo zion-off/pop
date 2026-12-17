@@ -60,6 +60,7 @@ async function call<Schema extends z.ZodType>(
 ): Promise<z.output<Schema>> {
   const response = await fetch(`/api${path}`, {
     method,
+    cache: 'no-store',
     headers: body === undefined ? headers : { 'Content-Type': 'application/json', ...headers },
     body: body === undefined ? undefined : JSON.stringify(body),
   }).catch(() => {
