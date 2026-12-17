@@ -4,7 +4,7 @@ import { GlassInput, GlassInputError } from '@/components/liquid-glass/glass-inp
 import { GlassTextarea } from '@/components/liquid-glass/glass-textarea';
 import { GlassTabs } from '@/components/liquid-glass/glass-tabs';
 import { GlassButton } from '@/components/liquid-glass/glass-button';
-import { toast } from '@/components/liquid-glass/glass-toast';
+import { toast } from '@ui-sdk/react/toast';
 import {
   CheckmarkIcon,
   ChevronBackwardIcon,

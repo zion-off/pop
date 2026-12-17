@@ -1,15 +1,19 @@
 import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
-import { GlassToaster } from '@/components/liquid-glass/glass-toast';
+import { App } from './App.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
-import { navigateToNotification } from './hooks.ts';
-import { listenForNotificationTaps } from './lib/push.ts';
+import { navigateToNotification, stateLoader } from './hooks.ts';
+import { consumeLaunchNotification, listenForNotificationTaps } from './lib/push.ts';
 import { initColorMode } from './lib/theme.ts';
 import './styles.css';
 
-const App = lazy(() => import('./App.tsx').then((m) => ({ default: m.App })));
+const GlassToaster = lazy(() =>
+  import('@/components/liquid-glass/glass-toast').then((m) => ({ default: m.GlassToaster })),
+);
 
 initColorMode();
+stateLoader.preload();
+consumeLaunchNotification(navigateToNotification);
 listenForNotificationTaps(navigateToNotification);
 
 // The service worker is bundled at build time, so it only exists in production builds.
@@ -25,10 +29,10 @@ if (root === null) throw new Error('Missing #root element');
 createRoot(root).render(
   <StrictMode>
     <ErrorBoundary>
-      <Suspense fallback={null}>
-        <App />
-      </Suspense>
+      <App />
     </ErrorBoundary>
-    <GlassToaster gather={false} />
+    <Suspense fallback={null}>
+      <GlassToaster gather={false} />
+    </Suspense>
   </StrictMode>,
 );
