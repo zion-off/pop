@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { createHash } from 'node:crypto';
 import { realpathSync, renameSync, writeFileSync, chmodSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { ApiError, PopApi } from './api.ts';
 import { parseSendArgs } from './args.ts';
 import { ask } from './ask.ts';
@@ -10,6 +11,8 @@ import { FatalError, TIMED_OUT_EXIT, TimedOutError, UsageError } from './errors.
 import { readMessage, readStdin } from './input.ts';
 import { deleteKey, KeystoreError, setKey } from './keystore.ts';
 import { logs } from './logs.ts';
+import { installManPage, MAN_PAGE, manDir } from './manpage.ts';
+import { tildify } from './paths.ts';
 import { promptSecret } from './prompt.ts';
 
 const USAGE = `Usage: pop <command> [options]
@@ -121,11 +124,33 @@ async function fetchOk(url: string, init?: RequestInit): Promise<Response> {
   return res;
 }
 
+async function download(url: string): Promise<Buffer> {
+  return Buffer.from(await (await fetchOk(url)).arrayBuffer());
+}
+
+function matchesChecksum(sums: string, name: string, content: Buffer): boolean {
+  const want = sums
+    .split('\n')
+    .find((line) => line.endsWith(`  ${name}`))
+    ?.split(' ')[0];
+  return want === createHash('sha256').update(content).digest('hex');
+}
+
 async function latestTag(): Promise<string> {
   const res = await fetchOk(`${RELEASES}/latest`, { redirect: 'manual' });
   const tag = res.headers.get('location')?.split('/tag/')[1];
   if (!tag) throw new Error('could not find the latest release');
   return tag;
+}
+
+async function updateManPage(base: string, sums: string, binary: string): Promise<void> {
+  try {
+    const page = await download(`${base}/${MAN_PAGE}`);
+    if (!matchesChecksum(sums, MAN_PAGE, page)) throw new Error('checksum mismatch');
+    process.stderr.write(`installed ${tildify(installManPage(manDir(binary), page))}\n`);
+  } catch (e) {
+    process.stderr.write(`pop: warning: manual page not installed: ${(e as Error).message}\n`);
+  }
 }
 
 async function update(argv: string[]): Promise<void> {
@@ -138,15 +163,9 @@ async function update(argv: string[]): Promise<void> {
     return;
   }
   const base = `${RELEASES}/download/${latest}`;
-  const code = Buffer.from(await (await fetchOk(`${base}/pop`)).arrayBuffer());
+  const code = await download(`${base}/pop`);
   const sums = await (await fetchOk(`${base}/checksums.txt`)).text();
-  const want = sums
-    .split('\n')
-    .find((line) => line.endsWith('  pop'))
-    ?.split(' ')[0];
-  if (want !== createHash('sha256').update(code).digest('hex')) {
-    throw new Error('checksum mismatch; not updating');
-  }
+  if (!matchesChecksum(sums, 'pop', code)) throw new Error('checksum mismatch; not updating');
   if (!code.subarray(0, 2).equals(Buffer.from('#!')))
     throw new Error('downloaded file is not the pop CLI');
   const tmp = `${self}.new`;
@@ -154,6 +173,7 @@ async function update(argv: string[]): Promise<void> {
   chmodSync(tmp, 0o755);
   renameSync(tmp, self);
   process.stderr.write(`updated pop ${VERSION} -> ${latest.replace(/^v/, '')}\n`);
+  await updateManPage(base, sums, resolve(process.argv[1]));
 }
 
 async function main(): Promise<void> {
