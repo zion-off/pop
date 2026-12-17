@@ -28,6 +28,7 @@ Commands:
   --version                                                           Print the version
 
 Run 'pop send --help', 'pop ask --help' or 'pop logs --help' for their options.
+Run 'man pop' for the full reference.
 
 Environment:
   POP_KEY       API key; takes precedence over the keystore

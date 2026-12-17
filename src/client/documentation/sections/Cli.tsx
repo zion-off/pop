@@ -44,7 +44,9 @@ export function CliSection() {
           ]}
         />
         <P>
-          Every command takes <Code>-h</Code>.
+          Every command takes <Code>-h</Code>. The installer and <Code>pop update</Code> also put
+          the manual page in <Code>~/.local/share/man/man1</Code>, so <Code>man pop</Code> has the
+          full reference.
         </P>
       </Subsection>
 
