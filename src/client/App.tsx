@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
+import { GlassSuspend } from '@/components/liquid-glass/glass-layer';
 import { setUnauthorizedHandler } from './api.ts';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import { FloatingNav } from './components/FloatingNav.tsx';
@@ -55,9 +56,11 @@ function NotificationsTab({ notificationId }: { notificationId: number | null })
   return (
     <>
       {listMounted && (
-        <div className={showingList ? undefined : 'invisible'}>
-          <NotificationsView />
-        </div>
+        <GlassSuspend suspended={!showingList}>
+          <div className={showingList ? undefined : 'invisible'}>
+            <NotificationsView active={showingList} />
+          </div>
+        </GlassSuspend>
       )}
       {notificationId !== null && (
         <Suspense fallback={<ScreenSkeleton />}>

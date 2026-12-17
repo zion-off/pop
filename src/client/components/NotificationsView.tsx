@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { GlassSuspend } from '@/components/liquid-glass/glass-layer';
 import type { PagedNotifications } from '../hooks.ts';
 import {
   channelsLoader,
@@ -127,12 +128,14 @@ function NotificationItems({
 
 function ChannelNotifications({
   channel,
+  active,
   onBack,
 }: {
   channel: SelectedChannel;
+  active: boolean;
   onBack: () => void;
 }) {
-  const paged = usePagedNotifications(channel.id);
+  const paged = usePagedNotifications(channel.id, active);
   const confirm = useConfirm();
   const clearAll = () =>
     confirm.ask({
@@ -174,9 +177,9 @@ function ChannelNotifications({
   );
 }
 
-function useChannels() {
+function useChannels(active: boolean) {
   const channels = useResource(channelsLoader);
-  useRefreshTriggers(channels.reload);
+  useRefreshTriggers(channels.reload, active);
   return channels;
 }
 
@@ -258,8 +261,14 @@ function NotificationsHeader({
   );
 }
 
-function AllNotificationsScreen({ onToggleGrouping }: { onToggleGrouping: () => void }) {
-  const paged = usePagedNotifications(null);
+function AllNotificationsScreen({
+  active,
+  onToggleGrouping,
+}: {
+  active: boolean;
+  onToggleGrouping: () => void;
+}) {
+  const paged = usePagedNotifications(null, active);
 
   return (
     <Screen
@@ -282,13 +291,15 @@ function AllNotificationsScreen({ onToggleGrouping }: { onToggleGrouping: () => 
 }
 
 function ChannelGroupsScreen({
+  active,
   onToggleGrouping,
   onSelect,
 }: {
+  active: boolean;
   onToggleGrouping: () => void;
   onSelect: (channel: SelectedChannel) => void;
 }) {
-  const channels = useChannels();
+  const channels = useChannels(active);
 
   return (
     <Screen
@@ -310,7 +321,7 @@ function ChannelGroupsScreen({
   );
 }
 
-export function NotificationsView() {
+export function NotificationsView({ active = true }: { active?: boolean }) {
   const [grouping, setGrouping] = useState<Grouping>('all');
   const [selected, setSelected] = useState<SelectedChannel | null>(null);
   const byChannel = grouping === 'channels';
@@ -322,14 +333,24 @@ export function NotificationsView() {
 
   return (
     <>
-      <div className={byChannel ? 'invisible' : undefined} aria-hidden={byChannel || undefined}>
-        <AllNotificationsScreen onToggleGrouping={toggleGrouping} />
-      </div>
+      <GlassSuspend suspended={byChannel}>
+        <div className={byChannel ? 'invisible' : undefined} aria-hidden={byChannel || undefined}>
+          <AllNotificationsScreen active={active && !byChannel} onToggleGrouping={toggleGrouping} />
+        </div>
+      </GlassSuspend>
       {byChannel &&
         (selected !== null ? (
-          <ChannelNotifications channel={selected} onBack={() => setSelected(null)} />
+          <ChannelNotifications
+            channel={selected}
+            active={active}
+            onBack={() => setSelected(null)}
+          />
         ) : (
-          <ChannelGroupsScreen onToggleGrouping={toggleGrouping} onSelect={setSelected} />
+          <ChannelGroupsScreen
+            active={active}
+            onToggleGrouping={toggleGrouping}
+            onSelect={setSelected}
+          />
         ))}
     </>
   );

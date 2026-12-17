@@ -16,19 +16,37 @@ export type Resource<T> = {
 };
 
 export type ResourceLoader<T> = {
-  load: () => Promise<T>;
+  load: (options?: { force?: boolean }) => Promise<T>;
+  preload: () => void;
   readCache: () => T | null;
-  writeCache: (value: T) => void;
 };
 
-export function createResourceLoader<T>(load: () => Promise<T>): ResourceLoader<T> {
+export function createResourceLoader<T>(fetchValue: () => Promise<T>): ResourceLoader<T> {
   let cached: T | null = null;
+  let inFlight: Promise<T> | null = null;
+  let latest = 0;
+
+  const load = (options?: { force?: boolean }): Promise<T> => {
+    if (!options?.force && inFlight !== null) return inFlight;
+    const id = ++latest;
+    const request = fetchValue()
+      .then((value) => {
+        if (id === latest) cached = value;
+        return value;
+      })
+      .finally(() => {
+        if (inFlight === request) inFlight = null;
+      });
+    inFlight = request;
+    return request;
+  };
+
   return {
     load,
-    readCache: () => cached,
-    writeCache: (value: T) => {
-      cached = value;
+    preload: () => {
+      void load().catch(() => {});
     },
+    readCache: () => cached,
   };
 }
 
@@ -50,10 +68,9 @@ export function useResource<T>(loader: ResourceLoader<T>): Resource<T> {
     let current = true;
     setLoading(true);
     loader
-      .load()
+      .load({ force: version > 0 })
       .then((result) => {
         if (!current) return;
-        loader.writeCache(result);
         setData(result);
         setError(null);
         setErrorStatus(null);
@@ -96,26 +113,53 @@ export function useAction(): Action {
   return { run, pending, error };
 }
 
+let refreshSignalVersion = 0;
+const activeRefreshListeners = new Set<() => void>();
+let refreshSourcesAttached = false;
+
+function notifyRefreshListeners(): void {
+  refreshSignalVersion += 1;
+  for (const listener of activeRefreshListeners) listener();
+}
+
+function onVisibilityForRefresh(): void {
+  if (document.visibilityState === 'visible') notifyRefreshListeners();
+}
+
+function onSwMessageForRefresh(event: MessageEvent): void {
+  const message = swMessageSchema.safeParse(event.data);
+  if (message.success && message.data.type === 'notification-received') notifyRefreshListeners();
+}
+
+function ensureRefreshSources(): void {
+  if (refreshSourcesAttached) return;
+  refreshSourcesAttached = true;
+  document.addEventListener('visibilitychange', onVisibilityForRefresh);
+  navigator.serviceWorker?.addEventListener('message', onSwMessageForRefresh);
+}
+
 // Calls back when the user returns to the app or a push arrives while it is open.
-export function useRefreshTriggers(refresh: () => void): void {
+// Inactive views defer missed triggers until they become active again.
+export function useRefreshTriggers(refresh: () => void, active = true): void {
   const latest = useRef(refresh);
   latest.current = refresh;
+  const seenVersion = useRef(refreshSignalVersion);
 
   useEffect(() => {
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') latest.current();
+    ensureRefreshSources();
+    if (!active) return;
+
+    const trigger = () => {
+      seenVersion.current = refreshSignalVersion;
+      latest.current();
     };
-    const onMessage = (event: MessageEvent) => {
-      const message = swMessageSchema.safeParse(event.data);
-      if (message.success && message.data.type === 'notification-received') latest.current();
-    };
-    document.addEventListener('visibilitychange', onVisible);
-    navigator.serviceWorker?.addEventListener('message', onMessage);
+
+    if (seenVersion.current < refreshSignalVersion) trigger();
+    activeRefreshListeners.add(trigger);
     return () => {
-      document.removeEventListener('visibilitychange', onVisible);
-      navigator.serviceWorker?.removeEventListener('message', onMessage);
+      activeRefreshListeners.delete(trigger);
     };
-  }, []);
+  }, [active]);
 }
 
 export type PagedNotifications = {
@@ -159,7 +203,7 @@ export async function clearChannelNotifications(channelId: string): Promise<void
   void dismissChannelFromTray(channelId);
 }
 
-export function usePagedNotifications(channelId: string | null): PagedNotifications {
+export function usePagedNotifications(channelId: string | null, active = true): PagedNotifications {
   const cached = notificationPageCache.get(channelId);
   const [items, setItems] = useState<StoredNotification[]>(cached?.items ?? []);
   const [nextBefore, setNextBefore] = useState<number | null>(cached?.nextBefore ?? null);
@@ -208,7 +252,7 @@ export function usePagedNotifications(channelId: string | null): PagedNotificati
     };
   }, [channelId, refresh]);
 
-  useRefreshTriggers(refresh);
+  useRefreshTriggers(refresh, active);
 
   const loadMore = useCallback(() => {
     if (nextBefore !== null) fetchPage(nextBefore);
