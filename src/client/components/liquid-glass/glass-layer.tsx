@@ -38,7 +38,7 @@
 // and bends what really lies behind it. COPY VERBATIM.
 // MIT — https://github.com/bilalgursen/liquid-glass
 
-import { isValidElement, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
+import { createContext, isValidElement, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
 
 import { drawAround, drawDom } from './dom-snapshot'
 import {
@@ -502,6 +502,13 @@ export function GlassStyles() {
   )
 }
 
+const GlassSuspendedContext = createContext(false)
+
+export function GlassSuspend({ suspended, children }: { suspended: boolean; children: ReactNode }) {
+  const parent = useContext(GlassSuspendedContext)
+  return <GlassSuspendedContext.Provider value={parent || suspended}>{children}</GlassSuspendedContext.Provider>
+}
+
 export function GlassLayer({
   material = 'clear',
   droplet = 'none',
@@ -521,6 +528,11 @@ export function GlassLayer({
   optics,
 }: GlassLayerProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const suspended = useContext(GlassSuspendedContext)
+  const suspendedRef = useRef(suspended)
+  suspendedRef.current = suspended
+  const syncVisibleRef = useRef<(() => void) | null>(null)
+  useEffect(() => syncVisibleRef.current?.(), [suspended])
   // The droplet mode changes without rebuilding the glass, so the change itself animates.
   const dropletRef = useRef(droplet)
   dropletRef.current = droplet
@@ -563,6 +575,7 @@ export function GlassLayer({
     let w = 0
     let h = 0
     let hasDroplet = false
+    let hasTransition = false
     /** The host's own corner radius in px; null = a pill. */
     let corner: number | null = null
     /** Its four corners where they differ (top left, top right, bottom right, bottom left), in px; null = all `corner`. */
@@ -799,19 +812,24 @@ export function GlassLayer({
           } else {
             // Read the host's own fill and border with the glass briefly lifted.
             const had = 'glassReady' in host.dataset
-            const transition = host.style.transition
-            host.style.transition = 'none'
-            if (had) delete host.dataset.glassReady
+            const transition = had && hasTransition ? host.style.transition : ''
+            if (had) {
+              if (hasTransition) host.style.transition = 'none'
+              delete host.dataset.glassReady
+            }
             const st = getComputedStyle(host)
+            if (!had) hasTransition = st.transitionDuration !== '0s' && st.transitionProperty !== 'none'
             const fill = engine.resolveColor(st.backgroundColor)
             const bw = st.borderTopStyle === 'solid' ? parseFloat(st.borderTopWidth) || 0 : 0
             const bc = engine.resolveColor(st.borderTopColor)
             const cannot = st.backgroundImage !== 'none' || (st.borderTopStyle !== 'solid' && st.borderTopStyle !== 'none')
             if (had) {
               host.dataset.glassReady = ''
-              void getComputedStyle(host).backgroundColor
+              if (hasTransition) {
+                void getComputedStyle(host).backgroundColor
+                host.style.transition = transition
+              }
             }
-            host.style.transition = transition
             const next = mixRgb(surface, [fill[0], fill[1], fill[2]], fill[3])
             const nextBorder: Rgb | null = bw > 0 && bc[3] > 0.02 ? mixRgb(next, [bc[0], bc[1], bc[2]], bc[3]) : null
             unpaintable = cannot || (fill[3] < 0.02 && !nextBorder)
@@ -1234,9 +1252,18 @@ export function GlassLayer({
     target.addEventListener('pointercancel', onUp)
     target.addEventListener('pointerenter', onEnter)
     target.addEventListener('pointerleave', onLeave)
+    let intersecting = false
+    const syncVisible = () => {
+      const next = intersecting && !suspendedRef.current
+      if (view.visible === next) return
+      view.visible = next
+      if (next) dirty()
+      else engine.wake()
+    }
+    syncVisibleRef.current = syncVisible
     const io = new IntersectionObserver(([entry]) => {
-      view.visible = entry.isIntersecting
-      dirty()
+      intersecting = entry.isIntersecting
+      syncVisible()
     })
     io.observe(host)
     const ro = new ResizeObserver(dirty)
@@ -1294,6 +1321,7 @@ export function GlassLayer({
       pokeRef.current = null
       pulseRef.current = null
       nodRef.current = null
+      syncVisibleRef.current = null
       unlit()
     }
   }, [material, backdrop, live, roomX, roomY, fixedWidth, except, trigger, disabled, swell, pull])
