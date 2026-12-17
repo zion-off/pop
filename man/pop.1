@@ -1,0 +1,452 @@
+.TH POP 1 "2026-12-17" "pop"
+.SH NAME
+pop \- send notifications to your phone and read them from the terminal
+.SH SYNOPSIS
+.B pop
+.I command
+.RI [ option ...]
+.RI [ argument ...]
+.br
+.B pop
+.RB { \-h | \-\-help | help }
+.br
+.B pop
+.RB { \-v | \-\-version }
+.SH DESCRIPTION
+.B pop
+sends messages from scripts, CI jobs and coding agents to a self-hosted pop server.
+Messages go to a named
+.IR channel .
+The server stores them, sends a push notification to the phone, and streams them to anything watching the channel.
+.PP
+Each channel has its own API keys, and
+.B pop
+authenticates with the key of the channel it is using.
+The channel comes from
+.BR \-c ,
+then from
+.BR POP_CHANNEL ,
+then is
+.BR default .
+.PP
+Set the server first, with
+.B pop config url
+or
+.BR POP_URL .
+.PP
+Standard output carries only results: message ids, answers and messages.
+Notices and errors go to standard error, as
+.BI pop: " message" \fR.
+.SH OPTIONS
+These apply to
+.B pop
+itself.
+The options of each command are listed under
+.BR COMMANDS .
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print the usage text to standard output and exit with status 0.
+Every command accepts it.
+.TP
+.B help
+The same as
+.BR \-\-help .
+.TP
+\fB\-v\fR, \fB\-\-version\fR
+Print the version and exit with status 0.
+.PP
+With no arguments,
+.B pop
+prints the usage text to standard error and exits with status 2.
+.PP
+Short options group and take their value attached or as the next argument, as in
+.B \-tmake
+or
+.BR "\-t make" .
+Long options take their value as
+.BI \-\-name= value
+or as the next argument.
+.B \-\-
+ends the options.
+.SH COMMANDS
+.SS send
+.B pop send
+.RB [ \-c
+.IR CHANNEL ]
+.RB [ \-t
+.IR TITLE ]
+.RB [ \-u
+.IR URL ]
+.RB [ \-q ]
+.RB [ \-\-no\-push ]
+.RI [ MESSAGE ...]
+.PP
+Send a notification and print its id.
+.PP
+The words of
+.I MESSAGE
+are joined with spaces.
+With no
+.IR MESSAGE ,
+or with a lone
+.BR \- ,
+the message is read from standard input.
+Leading and trailing whitespace is removed, and an empty message is an error.
+.TP
+\fB\-c\fR, \fB\-\-channel\fR \fICHANNEL\fR
+The channel to send to.
+.TP
+\fB\-t\fR, \fB\-\-title\fR \fITITLE\fR
+The title of the notification.
+The default is the channel name.
+.TP
+\fB\-u\fR, \fB\-\-url\fR \fIURL\fR
+A link that opens when the notification is tapped, instead of the app.
+.TP
+\fB\-q\fR, \fB\-\-quiet\fR
+Do not print the message id.
+.TP
+\fB\-\-no\-push\fR
+Store and stream the message, but send no push notification.
+The push setting of the channel still applies.
+.SS ask
+.B pop ask
+.RB [ \-c
+.IR CHANNEL ]
+.RB [ \-t
+.IR TITLE ]
+.RB [ \-u
+.IR URL ]
+.RB [ \-o
+.IR OPTION ]...
+.RB [ \-m ]
+.RB [ \-i
+.IR LABEL ]
+.RB [ \-\-timeout
+.IR DURATION ]
+.RB [ \-\-json ]
+.RI [ MESSAGE ...]
+.PP
+Send a question and wait until it is answered in the web app, then print the answer.
+.BR \-c ,
+.B \-t
+and
+.B \-u
+work as for
+.BR send ,
+and the question is read as the message is.
+A tap on the notification opens the question, even when it has a link.
+.TP
+\fB\-o\fR, \fB\-\-option\fR \fIOPTION\fR
+An answer to pick from.
+Repeat it for up to 4 options, of up to 40 characters each.
+One option can be picked, unless
+.B \-m
+is given.
+.TP
+\fB\-m\fR, \fB\-\-multiple\fR
+Allow picking one or more of the options.
+Needs
+.BR \-o .
+.TP
+\fB\-i\fR, \fB\-\-input\fR \fILABEL\fR
+A field to type the answer in, with this label.
+With
+.B \-o
+the field is optional.
+.TP
+\fB\-\-timeout\fR \fIDURATION\fR
+How long to wait: a number of seconds, or a number followed by
+.BR s ,
+.B m
+or
+.BR h ,
+such as
+.BR 30s ,
+.B 10m
+or
+.BR 2h .
+The default is
+.BR 10m ,
+and the most is
+.B 168h
+(a week).
+.B 0
+waits until the question is answered.
+The question closes when the wait ends, so it cannot be answered late.
+.TP
+\fB\-\-json\fR
+Print an object with the fields
+.BR id ,
+.B options
+and
+.BR text ,
+using
+.B null
+for what is absent.
+.B id
+is the id of the answer, not of the question.
+.PP
+With neither
+.B \-o
+nor
+.BR \-i ,
+the answer is typed in a field labelled
+.BR Reply .
+.PP
+Each picked option is printed on its own line, then the typed text.
+With both
+.B \-o
+and
+.BR \-i ,
+use
+.B \-\-json
+to tell them apart.
+.PP
+If nothing is answered in time,
+.B ask
+exits with status 124.
+While it waits it holds one of the open streams that the API key allows.
+.SS logs
+.B pop logs
+.RB [ \-c
+.IR CHANNEL ]
+.RB [ \-n
+.IR N | all ]
+.RB [ \-f ]
+.RB [ \-\-json ]
+.PP
+Print the recent messages of a channel, oldest first, one message to a line:
+the time in UTC, the title, then the first line of the body.
+The rest of a multi-line body is indented by two spaces, and the link, if there is one, follows on its own indented line.
+Control characters are removed.
+.TP
+\fB\-c\fR, \fB\-\-channel\fR \fICHANNEL\fR
+The channel to read.
+.TP
+\fB\-n\fR, \fB\-\-tail\fR \fIN\fR|\fBall\fR
+The number of most recent messages to print.
+The default is 10.
+.TP
+\fB\-f\fR, \fB\-\-follow\fR
+Keep running and print new messages as they arrive.
+It reconnects when the connection drops and prints what it missed.
+It exits with an error if the key is revoked.
+.B \-n 0 \-f
+prints only new messages.
+.TP
+\fB\-\-json\fR
+Print one JSON object per line, with the fields the API returns:
+.BR id ,
+.BR channelId ,
+.BR channelName ,
+.BR title ,
+.BR message ,
+.B url
+(null without a link),
+.BR replyTo ,
+.B action
+and
+.B createdAt
+(Unix milliseconds).
+.PP
+A closed pipe, as in
+.BR "pop logs | head" ,
+ends the command quietly with status 0.
+.SS config
+.B pop config
+.RB [ url
+.RI [ URL ]]
+.PP
+Show or set the server URL.
+With no arguments, print the settings as
+.BR "url: URL" .
+.B config url
+prints the stored URL, and
+.B config url
+.I URL
+stores it in the settings file and confirms on standard error.
+.PP
+.I URL
+must start with http:// or https://, and has no credentials, query or fragment.
+A trailing slash is removed.
+.B POP_URL
+overrides the stored URL, and
+.B config
+says so on standard error when it is set.
+.SS login
+.B pop login
+.RI [ CHANNEL ]
+.PP
+Store the API key of a channel.
+The channel is
+.I CHANNEL
+if given, else
+.BR POP_CHANNEL ,
+else
+.BR default ,
+and can contain letters, digits, dots, underscores and hyphens.
+.PP
+If no server URL is set,
+.B login
+asks for one on a terminal and fails otherwise.
+On a terminal it then reads the key without echoing it.
+When standard input is not a terminal, the key is read from it, so
+.B pop login deploys < keyfile
+works.
+.PP
+The key is stored in the macOS Keychain, or on Linux in the Secret Service through
+.BR secret\-tool (1).
+If neither is available, as on a headless server, it is stored in
+.I keys.json
+with mode 600, and
+.B login
+says so on standard error.
+.SS logout
+.B pop logout
+.RI [ CHANNEL ]
+.PP
+Remove the stored key of a channel, from the keystore or the file.
+It exits with status 1 if no key is stored for the channel.
+.SS update
+.B pop update
+.PP
+Replace the running executable with the latest release from GitHub.
+The download is checked against the SHA-256 checksum published with the release, and nothing is replaced if it does not match.
+If the latest version is already installed, it says so on standard error and changes nothing.
+It refuses to run from a source checkout.
+.PP
+This manual page is replaced along with the executable, in the directory described under
+.BR FILES .
+.SH EXIT STATUS
+.TP
+.B 0
+Success.
+.TP
+.B 1
+Failure: the server could not be reached, an API key was refused, or a file could not be read or written.
+.TP
+.B 2
+Usage error: an unknown command or option, a missing or empty argument, no server URL or API key, a message or option the server rejected as invalid, or an interrupted prompt.
+.TP
+.B 124
+.B ask
+received no answer within its timeout, as for
+.BR timeout (1).
+.PP
+A command stopped by a signal exits with the status the shell gives for it, such as 130 for an interrupt.
+.SH ENVIRONMENT
+.TP
+.B POP_KEY
+The API key.
+It overrides any stored key and is never stored.
+.TP
+.B POP_CHANNEL
+The default channel.
+.B \-c
+overrides it.
+If neither is set, the channel is
+.BR default .
+.TP
+.B POP_URL
+The server URL.
+It overrides the one set with
+.BR "pop config url" .
+.TP
+.B XDG_CONFIG_HOME
+The base of the settings directory.
+The default is
+.IR ~/.config .
+.TP
+.B POP_INSTALL_DIR
+Where
+.B install.sh
+puts the executable.
+The default is
+.IR ~/.local/bin .
+.TP
+.B POP_MAN_DIR
+Where
+.B install.sh
+and
+.B pop update
+put this manual page.
+The default is
+.I share/man/man1
+in the directory above the one that holds the executable.
+It is not remembered, so set it again for
+.BR "pop update" .
+If the page cannot be installed, both commands warn and keep the executable they installed.
+.SH FILES
+.TP
+.I $XDG_CONFIG_HOME/pop/config.json
+The settings file, which holds the server URL.
+The default is
+.IR ~/.config/pop/config.json .
+.TP
+.I $XDG_CONFIG_HOME/pop/keys.json
+The API keys, when no keystore is available.
+Mode 600.
+.TP
+.I ~/.local/bin/pop
+The executable, as put there by
+.BR install.sh .
+.TP
+.I ~/.local/share/man/man1/pop.1
+This manual page, for an executable in
+.IR ~/.local/bin .
+.SH EXAMPLES
+Set the server and store the key of the
+.B deploys
+channel:
+.PP
+.RS
+.nf
+pop config url https://pop.example.com
+pop login deploys < keyfile
+.fi
+.RE
+.PP
+Send a message, then the last lines of a build:
+.PP
+.RS
+.nf
+pop send \-c deploys "build finished"
+make 2>&1 | tail \-n 5 | pop send \-c deploys \-t make
+.fi
+.RE
+.PP
+Attach a link that opens when the notification is tapped:
+.PP
+.RS
+.nf
+pop send \-c deploys \-u https://github.com/acme/app/releases/v2 "released v2"
+.fi
+.RE
+.PP
+Ask a question and use the answer:
+.PP
+.RS
+.nf
+pop ask \-c agent \-o Approve \-o Reject "Deploy v2 to production?"
+branch=$(pop ask \-c agent \-\-timeout 1h "Which branch should I rebase onto?")
+.fi
+.RE
+.PP
+Follow a channel, and pass only the text of new messages on:
+.PP
+.RS
+.nf
+pop logs \-c deploys \-n 20 \-f
+pop logs \-c deploys \-n 0 \-f \-\-json | jq \-r .message
+.fi
+.RE
+.SH SEE ALSO
+.BR secret\-tool (1),
+.BR security (1),
+.BR timeout (1)
+.PP
+The full documentation is at
+.UR https://zion-off.github.io/pop/
+zion-off.github.io/pop
+.UE .
