@@ -51,5 +51,6 @@ jobs:
           TAG: ${{ needs.plan.outputs.tag }}
         run: |
           cd dist/cli
-          sha256sum pop > checksums.txt
-          gh release create "$TAG" pop checksums.txt --target "$GITHUB_SHA" --title "$TAG" --generate-notes
+          cp ../../man/pop.1 .
+          sha256sum pop pop.1 > checksums.txt
+          gh release create "$TAG" pop pop.1 checksums.txt --target "$GITHUB_SHA" --title "$TAG" --generate-notes
