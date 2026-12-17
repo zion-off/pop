@@ -1,12 +1,33 @@
-import type { NotificationData, PushPayload, SwMessage } from '../shared/push.ts';
+import type { ClientMessage, NotificationData, PushPayload, SwMessage } from '../shared/push.ts';
 
 declare const self: ServiceWorkerGlobalScope;
 
 const FALLBACK: PushPayload = { title: 'pop', message: 'New notification', channel: 'pop' };
 const NOTIFICATION_RECEIVED: SwMessage = { type: 'notification-received' };
+const PENDING_TAP_TTL_MS = 30_000;
 
-function notificationPath(id: number): string {
-  return `#/notifications/${id}`;
+let pendingTap: { notificationId: number; expiresAt: number } | null = null;
+
+function rememberTap(notificationId: number): void {
+  pendingTap = { notificationId, expiresAt: Date.now() + PENDING_TAP_TTL_MS };
+}
+
+function consumePendingTap(): number | null {
+  if (pendingTap === null) return null;
+  const { notificationId, expiresAt } = pendingTap;
+  pendingTap = null;
+  return Date.now() <= expiresAt ? notificationId : null;
+}
+
+function parseClientMessage(value: unknown): ClientMessage | null {
+  if (!isRecord(value) || typeof value.type !== 'string') return null;
+  if (value.type === 'consume-pending-notification') {
+    return { type: 'consume-pending-notification' };
+  }
+  if (value.type === 'ack-notification' && isPositiveInt(value.notificationId)) {
+    return { type: 'ack-notification', notificationId: value.notificationId };
+  }
+  return null;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -104,21 +125,61 @@ self.addEventListener('push', (event) => {
   );
 });
 
-// An open window is told which notification to show, since it may not be
-// controlled by this worker and so cannot be navigated from here.
+self.addEventListener('install', () => {
+  void self.skipWaiting();
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(self.clients.claim());
+});
+
+self.addEventListener('message', (event) => {
+  const message = parseClientMessage(event.data);
+  if (message === null) return;
+  if (message.type === 'ack-notification') {
+    if (pendingTap?.notificationId === message.notificationId) pendingTap = null;
+    return;
+  }
+  const notificationId = consumePendingTap();
+  if (notificationId !== null && event.source && 'postMessage' in event.source) {
+    const reply: SwMessage = { type: 'open-notification', notificationId };
+    event.source.postMessage(reply);
+  }
+});
+
+function isAppWindow(client: WindowClient): boolean {
+  try {
+    return new URL(client.url).pathname === '/';
+  } catch {
+    return false;
+  }
+}
+
+function pickAppWindow(windows: readonly WindowClient[]): WindowClient | undefined {
+  const appWindows = windows.filter(isAppWindow);
+  const candidates = appWindows.length > 0 ? appWindows : windows;
+  return (
+    candidates.find((client) => client.focused) ??
+    candidates.find((client) => client.visibilityState === 'visible') ??
+    candidates[0]
+  );
+}
+
+// Focus before messaging so a suspended PWA wakes up first, and remember the tap
+// so a client that reloads or missed the message while thawing can still claim it.
 async function focusOrOpen(notificationId: number | undefined): Promise<void> {
+  if (notificationId !== undefined) rememberTap(notificationId);
   const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-  const existing = windows[0];
+  const existing = pickAppWindow(windows);
   if (existing !== undefined) {
+    const focused = await existing.focus().catch(() => existing);
     if (notificationId !== undefined) {
       const message: SwMessage = { type: 'open-notification', notificationId };
-      existing.postMessage(message);
+      focused.postMessage(message);
     }
-    await existing.focus();
   } else {
-    await self.clients.openWindow(
-      notificationId === undefined ? '/' : `/${notificationPath(notificationId)}`,
-    );
+    const url = notificationId === undefined ? '/' : `/?notification=${notificationId}`;
+    await self.clients.openWindow(url);
   }
 }
 

@@ -1,4 +1,4 @@
-import { swMessageSchema } from '../../shared/push.ts';
+import { swMessageSchema, type ClientMessage } from '../../shared/push.ts';
 import { pushSubscriptionSchema } from '../../shared/schemas.ts';
 import { api } from '../api.ts';
 
@@ -66,12 +66,57 @@ export async function resyncPush(): Promise<void> {
   }
 }
 
-// Calls back with the notification the user tapped while the app was already open.
+function postToServiceWorker(message: ClientMessage): void {
+  const container = navigator.serviceWorker;
+  if (container === undefined) return;
+  if (container.controller !== null) {
+    container.controller.postMessage(message);
+    return;
+  }
+  void container
+    .getRegistration()
+    .then((registration) => {
+      registration?.active?.postMessage(message);
+    })
+    .catch(() => {});
+}
+
+// Consumes a `?notification=<id>` launch parameter (used on cold-start openWindow)
+// and rewrites the URL to the hash route.
+export function consumeLaunchNotification(open: (notificationId: number) => void): void {
+  const params = new URLSearchParams(window.location.search);
+  const raw = params.get('notification');
+  if (raw === null) return;
+  const id = Number(raw);
+  params.delete('notification');
+  const search = params.toString();
+  const cleanPath = `${window.location.pathname}${search ? `?${search}` : ''}${window.location.hash}`;
+  window.history.replaceState(window.history.state, '', cleanPath);
+  if (Number.isInteger(id) && id > 0) {
+    postToServiceWorker({ type: 'ack-notification', notificationId: id });
+    open(id);
+  }
+}
+
+// Calls back with the notification the user tapped while the app was open,
+// suspended, or cold-launching.
 export function listenForNotificationTaps(open: (notificationId: number) => void): void {
+  const claimPending = () => postToServiceWorker({ type: 'consume-pending-notification' });
+
   navigator.serviceWorker?.addEventListener('message', (event: MessageEvent) => {
     const message = swMessageSchema.safeParse(event.data);
     if (message.success && message.data.type === 'open-notification') {
+      postToServiceWorker({
+        type: 'ack-notification',
+        notificationId: message.data.notificationId,
+      });
       open(message.data.notificationId);
     }
   });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') claimPending();
+  });
+
+  claimPending();
 }

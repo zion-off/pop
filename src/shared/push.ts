@@ -35,6 +35,10 @@ export const swMessageSchema = z.discriminatedUnion('type', [
 export type SwMessage = z.infer<typeof swMessageSchema>;
 export const NOTIFICATION_RECEIVED: SwMessage = { type: 'notification-received' };
 
+// Posted by an app window to the service worker.
+export type ClientMessage =
+  { type: 'consume-pending-notification' } | { type: 'ack-notification'; notificationId: number };
+
 // Names the sending device's push endpoint on a message written in the app, so that device is
 // left out of the push.
 export const PUSH_ENDPOINT_HEADER = 'x-push-endpoint';
