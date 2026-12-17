@@ -36,3 +36,11 @@ You need Node 22.18 or newer, pnpm and a Cloudflare account. This walks you thro
 ```sh
 curl -fsSL https://raw.githubusercontent.com/zion-off/pop/main/deploy.sh | sh
 ```
+
+## CLI
+
+The deploy script sets up the CLI for you. To install it on another machine (Node 22 or newer):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/zion-off/pop/main/install.sh | sh
+```
