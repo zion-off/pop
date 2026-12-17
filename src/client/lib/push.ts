@@ -1,4 +1,5 @@
 import { swMessageSchema, type ClientMessage } from '../../shared/push.ts';
+import { NOTIFICATION_TAP_CHANNEL } from '../../shared/pushChannel.ts';
 import { pushSubscriptionSchema } from '../../shared/schemas.ts';
 import { api } from '../api.ts';
 
@@ -98,25 +99,47 @@ export function consumeLaunchNotification(open: (notificationId: number) => void
   }
 }
 
+const TAP_DEDUPE_MS = 1000;
+
 // Calls back with the notification the user tapped while the app was open,
 // suspended, or cold-launching.
 export function listenForNotificationTaps(open: (notificationId: number) => void): void {
   const claimPending = () => postToServiceWorker({ type: 'consume-pending-notification' });
+  let lastOpened: { id: number; at: number } | null = null;
+
+  const handleMessage = (data: unknown) => {
+    const message = swMessageSchema.safeParse(data);
+    if (!message.success || message.data.type !== 'open-notification') return;
+    const { notificationId } = message.data;
+    const now = Date.now();
+    if (
+      lastOpened !== null &&
+      lastOpened.id === notificationId &&
+      now - lastOpened.at < TAP_DEDUPE_MS
+    ) {
+      return;
+    }
+    lastOpened = { id: notificationId, at: now };
+    postToServiceWorker({ type: 'ack-notification', notificationId });
+    open(notificationId);
+  };
 
   navigator.serviceWorker?.addEventListener('message', (event: MessageEvent) => {
-    const message = swMessageSchema.safeParse(event.data);
-    if (message.success && message.data.type === 'open-notification') {
-      postToServiceWorker({
-        type: 'ack-notification',
-        notificationId: message.data.notificationId,
-      });
-      open(message.data.notificationId);
-    }
+    handleMessage(event.data);
   });
+  navigator.serviceWorker?.startMessages?.();
+
+  if (typeof BroadcastChannel !== 'undefined') {
+    const channel = new BroadcastChannel(NOTIFICATION_TAP_CHANNEL);
+    channel.addEventListener('message', (event: MessageEvent) => {
+      if (document.visibilityState === 'visible') handleMessage(event.data);
+    });
+  }
 
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') claimPending();
   });
+  window.addEventListener('focus', claimPending);
 
   claimPending();
 }

@@ -1,4 +1,5 @@
 import type { ClientMessage, NotificationData, PushPayload, SwMessage } from '../shared/push.ts';
+import { NOTIFICATION_TAP_CHANNEL } from '../shared/pushChannel.ts';
 
 declare const self: ServiceWorkerGlobalScope;
 
@@ -165,22 +166,41 @@ function pickAppWindow(windows: readonly WindowClient[]): WindowClient | undefin
   );
 }
 
+function broadcastTap(message: SwMessage): void {
+  if (typeof BroadcastChannel === 'undefined') return;
+  try {
+    const channel = new BroadcastChannel(NOTIFICATION_TAP_CHANNEL);
+    channel.postMessage(message);
+    channel.close();
+  } catch {
+    // Best-effort fallback alongside Client.postMessage.
+  }
+}
+
+function deliverTap(client: WindowClient, notificationId: number): void {
+  const message: SwMessage = { type: 'open-notification', notificationId };
+  client.postMessage(message);
+  broadcastTap(message);
+}
+
 // Focus before messaging so a suspended PWA wakes up first, and remember the tap
 // so a client that reloads or missed the message while thawing can still claim it.
 async function focusOrOpen(notificationId: number | undefined): Promise<void> {
   if (notificationId !== undefined) rememberTap(notificationId);
   const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
   const existing = pickAppWindow(windows);
-  if (existing !== undefined) {
-    const focused = await existing.focus().catch(() => existing);
-    if (notificationId !== undefined) {
-      const message: SwMessage = { type: 'open-notification', notificationId };
-      focused.postMessage(message);
-    }
-  } else {
+  if (existing === undefined) {
     const url = notificationId === undefined ? '/' : `/?notification=${notificationId}`;
     await self.clients.openWindow(url);
+    return;
   }
+  if (existing.visibilityState === 'visible') {
+    if (notificationId !== undefined) deliverTap(existing, notificationId);
+    await existing.focus().catch(() => existing);
+    return;
+  }
+  const target = (await existing.focus().catch(() => existing)) ?? existing;
+  if (notificationId !== undefined) deliverTap(target, notificationId);
 }
 
 // A notification with a link opens the link. Any other, or one whose link the platform will not
