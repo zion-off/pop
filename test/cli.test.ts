@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { describe, it } from 'node:test';
 import { parseSendArgs } from '../src/cli/args.ts';
 
@@ -27,5 +28,19 @@ describe('parseSendArgs', () => {
 
   it('rejects unknown options', () => {
     assert.throws(() => parseSendArgs(['--nope']));
+  });
+});
+
+describe('pop send --help', () => {
+  it('prints the options send accepts, not the command list', () => {
+    const out = execFileSync(process.execPath, ['src/cli/pop.ts', 'send', '--help'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+    assert.match(out, /^Usage: pop send /);
+    for (const flag of ['--channel', '--title', '--url', '--quiet', '--no-push']) {
+      assert.match(out, new RegExp(`^ +(-\\w, )?${flag}\\b`, 'm'), flag);
+    }
+    assert.doesNotMatch(out, /^Commands:/m);
   });
 });

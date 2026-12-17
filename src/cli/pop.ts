@@ -24,10 +24,7 @@ Commands:
   update                                                              Replace this CLI with the latest version
   --version                                                           Print the version
 
-With no MESSAGE, or with "-", send reads the message from standard input.
-With -u, tapping the notification opens URL instead of the app.
-With --no-push, the message is stored and streamed but no push notification is sent.
-Run 'pop ask --help' or 'pop logs --help' for their other options.
+Run 'pop send --help', 'pop ask --help' or 'pop logs --help' for their options.
 
 Environment:
   POP_KEY       API key; takes precedence over the keystore
@@ -44,6 +41,25 @@ Examples:
   pop logs -c deploys -n 20 -f
 `;
 
+const SEND_USAGE = `Usage: pop send [-c CHANNEL] [-t TITLE] [-u URL] [-q] [--no-push] [MESSAGE...]
+
+Send a notification and print its id.
+
+Options:
+  -c, --channel CHANNEL   Channel to send to (default $POP_CHANNEL, else "${DEFAULT_CHANNEL}")
+  -t, --title TITLE       Title (default the channel name)
+  -u, --url URL           Link that tapping the notification opens, instead of the app
+  -q, --quiet             Do not print the message id
+      --no-push           Store and stream the message, but send no push notification
+
+With no MESSAGE, or with "-", the message is read from standard input.
+
+Examples:
+  pop send "build finished"
+  make 2>&1 | tail -n 5 | pop send -t make
+  pop send -c deploys -u https://github.com/acme/app/releases/v2 "released v2"
+`;
+
 const BAD_REQUEST = 400;
 const USAGE_EXIT = 2;
 
@@ -58,7 +74,7 @@ function fail(msg: string, code = 1): never {
 async function send(argv: string[]): Promise<void> {
   const args = parseSendArgs(argv);
   if (args.help) {
-    process.stdout.write(USAGE);
+    process.stdout.write(SEND_USAGE);
     return;
   }
   const api = new PopApi(serverUrl(), resolveKey(channelName(args.channel)));
