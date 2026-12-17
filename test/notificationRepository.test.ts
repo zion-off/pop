@@ -3,6 +3,7 @@ import { beforeEach, describe, it, mock } from 'node:test';
 import { MS_PER_DAY } from '../src/shared/limits.ts';
 import type { Action } from '../src/shared/schemas.ts';
 import { ApiKeyRepository } from '../src/worker/repositories/apiKeys.ts';
+import { ChannelRepository } from '../src/worker/repositories/channels.ts';
 import {
   NotificationRepository,
   type NewNotification,
@@ -249,5 +250,35 @@ describe('SettingsRepository cache', () => {
     await assert.rejects(settings.getDefaultRetentionDays(), /d1 timeout/);
     assert.equal(await settings.getDefaultRetentionDays(), 7);
     assert.equal(attempts, 2);
+  });
+});
+
+describe('ChannelRepository on SQLite', () => {
+  it('counts only non-expired notifications in list and find, and returns null when missing', async () => {
+    const db = await freshDatabase();
+    const channels = new ChannelRepository(db);
+    const notifications = new NotificationRepository(db);
+    const now = 40 * MS_PER_DAY;
+    const context = { now, defaultRetentionDays: 30 };
+
+    await notifications.insert(message({ channelId: 'c1', createdAt: now - 5 * MS_PER_DAY }));
+    await notifications.insert(message({ channelId: 'c1', createdAt: now - 35 * MS_PER_DAY }));
+
+    const listed = await channels.list(context);
+    assert.deepEqual(
+      listed.map((row) => ({ id: row.id, count: row.notificationCount })),
+      [
+        { id: 'c1', count: 1 },
+        { id: 'c2', count: 0 },
+      ],
+    );
+
+    const found = await channels.find('c1', context);
+    assert.equal(found?.notificationCount, 1);
+
+    const empty = await channels.find('c2', context);
+    assert.equal(empty?.notificationCount, 0);
+
+    assert.equal(await channels.find('missing', context), null);
   });
 });

@@ -54,9 +54,10 @@ export type ChannelRef = z.infer<typeof channelRefSchema>;
 const SELECT_WITH_COUNT = `
   SELECT c.id, c.name, c.retention_days AS retentionDays, c.push_enabled AS pushEnabled,
     c.created_at AS createdAt,
-    (SELECT COUNT(*) FROM notifications n
-       WHERE n.channel_id = c.id AND ${notExpired('?1', '?2')}) AS notificationCount
-  FROM channels c`;
+    COUNT(n.id) AS notificationCount
+  FROM channels c
+  LEFT JOIN notifications n
+    ON n.channel_id = c.id AND ${notExpired('?1', '?2')}`;
 
 export class ChannelRepository {
   private readonly db: D1Database;
@@ -68,7 +69,7 @@ export class ChannelRepository {
   list({ now, defaultRetentionDays }: RetentionContext): Promise<ChannelRow[]> {
     return queryAll(
       this.db
-        .prepare(`${SELECT_WITH_COUNT} ORDER BY c.name COLLATE NOCASE`)
+        .prepare(`${SELECT_WITH_COUNT} GROUP BY c.id ORDER BY c.name COLLATE NOCASE`)
         .bind(now, defaultRetentionDays),
       storedChannelSchema,
     );
@@ -76,7 +77,9 @@ export class ChannelRepository {
 
   find(id: string, { now, defaultRetentionDays }: RetentionContext): Promise<ChannelRow | null> {
     return queryFirst(
-      this.db.prepare(`${SELECT_WITH_COUNT} WHERE c.id = ?3`).bind(now, defaultRetentionDays, id),
+      this.db
+        .prepare(`${SELECT_WITH_COUNT} WHERE c.id = ?3 GROUP BY c.id`)
+        .bind(now, defaultRetentionDays, id),
       storedChannelSchema,
     );
   }
