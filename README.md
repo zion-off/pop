@@ -37,6 +37,8 @@ You need Node 22.18 or newer, pnpm and a Cloudflare account. This walks you thro
 curl -fsSL https://raw.githubusercontent.com/zion-off/pop/main/deploy.sh | sh
 ```
 
+<img alt="Deploying pop with deploy.sh" src="src/demo/deploy.gif" width="100%">
+
 ## CLI
 
 The deploy script sets up the CLI for you. To install it on another machine (Node 22 or newer):
@@ -44,3 +46,5 @@ The deploy script sets up the CLI for you. To install it on another machine (Nod
 ```sh
 curl -fsSL https://raw.githubusercontent.com/zion-off/pop/main/install.sh | sh
 ```
+
+<img alt="Installing the pop CLI and sending a first message" src="src/demo/install.gif" width="100%">
