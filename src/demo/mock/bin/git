@@ -1,0 +1,7 @@
+#!/bin/sh
+# Mock git: no repository is ever touched.
+case "$1" in
+  ls-files) printf 'infra/main.tf\n.github/workflows/ci.yml\n' ;;
+  rm | commit | push | -c) sleep 0.3 ;;
+esac
+exit 0

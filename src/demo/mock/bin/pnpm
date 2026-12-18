@@ -1,0 +1,29 @@
+#!/bin/sh
+# Mock pnpm and wrangler: nothing is built, installed or deployed.
+case "$1" in
+  -v) echo 10.12.1 ;;
+  install) sleep 1.5 ;;
+  run) sleep 2 ;;
+  exec)
+    shift 2 # exec wrangler
+    case "$1" in
+      --version) printf ' ⛅️ wrangler 4.171.0\n' ;;
+      whoami) echo "You are logged in with an OAuth Token, associated with the email you@example.com." ;;
+      deploy)
+        sleep 1
+        echo "Total Upload: 412.37 KiB / gzip: 96.80 KiB"
+        echo "Uploaded pop (3.21 sec)"
+        echo "Deployed pop triggers (1.02 sec)"
+        echo "  https://pop.acme.workers.dev"
+        echo "Current Version ID: 0b6c1f3e-5a4d-4d2c-9a0e-7d1f2c8e9b11"
+        [ -n "${WRANGLER_OUTPUT_FILE_PATH:-}" ] &&
+          echo '{"type":"deploy","targets":["https://pop.acme.workers.dev"]}' >"$WRANGLER_OUTPUT_FILE_PATH"
+        ;;
+      secret)
+        case "$2" in
+          list) echo '[]' ;;
+          bulk) sleep 1; echo "✨ Successfully created secrets for 3/3 secrets" ;;
+        esac ;;
+    esac ;;
+  *) echo "pnpm mock: unsupported: $*" >&2; exit 1 ;;
+esac

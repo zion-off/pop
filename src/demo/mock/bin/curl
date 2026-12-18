@@ -1,0 +1,26 @@
+#!/bin/sh
+# Mock curl: serves the repo's own scripts and a fake release. Never touches the network.
+root=$POP_DEMO_ROOT
+out=""
+url=""
+while [ $# -gt 0 ]; do
+  case $1 in
+    -o) out=$2; shift ;;
+    -*) ;;
+    *) url=$1 ;;
+  esac
+  shift
+done
+case $url in
+  */main/install.sh) src=$root/install.sh ;;
+  */main/deploy.sh) src=$root/deploy.sh ;;
+  */download/pop) src=$root/src/demo/mock/release/pop ;;
+  */download/pop.1) src=$root/src/demo/mock/release/pop.1 ;;
+  */download/checksums.txt)
+    sleep 0.3
+    (cd "$root/src/demo/mock/release" && shasum -a 256 pop pop.1 | sed 's/ \*/  /')
+    exit 0 ;;
+  *) echo "curl: (6) mock: unexpected URL $url" >&2; exit 6 ;;
+esac
+sleep 0.5
+if [ -n "$out" ]; then cat "$src" >"$out"; else cat "$src"; fi

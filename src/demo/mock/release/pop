@@ -1,0 +1,38 @@
+#!/bin/sh
+# Mock pop CLI, for recordings. Talks to nothing; messages live in a local file.
+state=${HOME}/.pop-mock
+mkdir -p "$state"
+cmd=${1:-}
+[ $# -gt 0 ] && shift
+chan=${POP_CHANNEL:-default}
+args=""
+opts=""
+while [ $# -gt 0 ]; do
+  case $1 in
+    -c | --channel) chan=$2; shift ;;
+    -o | --option) opts="$opts $2"; shift ;;
+    -t | -u | -n | -i) shift ;;
+    -*) ;;
+    *) args="$args $1" ;;
+  esac
+  shift
+done
+args=${args# }
+case $cmd in
+  --version) echo 1.1.0 ;;
+  config)
+    if [ "${args%% *}" = url ] && [ "$args" != url ]; then echo "${args#url }" >"$state/url"
+    else cat "$state/url" 2>/dev/null; fi ;;
+  login)
+    [ -n "$args" ] && chan=$args
+    printf "API key for channel '%s': " "$chan"
+    read -rs _key </dev/tty
+    echo ;;
+  send)
+    n=$(($(cat "$state/n" 2>/dev/null || echo 0) + 1)); echo $n >"$state/n"
+    printf '%s %s: %s\n' "$(date -u +%Y-%m-%dT%H:%M:%S.000Z)" "$chan" "$args" >>"$state/$chan.log"
+    echo $n ;;
+  logs) cat "$state/$chan.log" 2>/dev/null ;;
+  ask) sleep 2.5; set -- $opts; echo "${1:-yes}" ;;
+  *) echo "pop mock: unsupported: $cmd" >&2; exit 1 ;;
+esac

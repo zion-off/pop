@@ -1,0 +1,9 @@
+#!/bin/sh
+# Mock GitHub CLI.
+case "$1 $2" in
+  "auth status") exit 0 ;;
+  "api user") echo octocat ;;
+  "repo fork") sleep 1; echo "✓ Created fork octocat/pop" ;;
+  "repo clone") sleep 1; mkdir -p "$4" && echo '{ "name": "pop" }' >"$4/wrangler.jsonc" ;;
+  *) echo "gh mock: unsupported: $*" >&2; exit 1 ;;
+esac
