@@ -8,6 +8,7 @@ on:
       - docs.html
       - src/client/documentation/**
       - src/cli/**
+      - src/demo/**
       - install.sh
       - deploy.sh
       - .github/workflows/docs.yml
