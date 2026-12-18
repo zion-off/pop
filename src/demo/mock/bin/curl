@@ -18,7 +18,8 @@ case $url in
   */download/pop.1) src=$root/src/demo/mock/release/pop.1 ;;
   */download/checksums.txt)
     sleep 0.3
-    (cd "$root/src/demo/mock/release" && shasum -a 256 pop pop.1 | sed 's/ \*/  /')
+    sums=$(cd "$root/src/demo/mock/release" && shasum -a 256 pop pop.1 | sed 's/ \*/  /')
+    if [ -n "$out" ]; then printf '%s\n' "$sums" >"$out"; else printf '%s\n' "$sums"; fi
     exit 0 ;;
   *) echo "curl: (6) mock: unexpected URL $url" >&2; exit 6 ;;
 esac

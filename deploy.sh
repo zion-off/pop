@@ -21,11 +21,28 @@ else R="" G="" Y="" A="" M="" D="" B="" Z="" BADGE=""; fi
 
 BAR="${M}│${Z}"
 
+# Text is wrapped to the terminal (at most 100 columns) so a long line never escapes the gutter.
+COLS=${COLUMNS:-$(tput cols 2>/dev/null || echo 80)}
+[ "$COLS" -gt 100 ] && COLS=100
+[ "$COLS" -ge 40 ] || COLS=40
+
+# wrapped <indent> <style> <text>: prints text in the gutter, indented by <indent> columns.
+wrapped() {
+  printf '%s\n' "$3" | fold -s -w $((COLS - 4 - $1)) | while IFS= read -r w_line; do
+    printf '  %s%*s%s%s%s\n' "$BAR" "$1" "" "$2" "$w_line" "$Z"
+  done
+}
+
 intro() { printf '\n  %s┌%s  %s pop %s %s%s%s\n' "$M" "$Z" "$BADGE" "$Z" "$B" "$*" "$Z"; }
 outro() { printf '  %s\n  %s└%s  %s%s%s\n\n' "$BAR" "$M" "$Z" "$1" "$2" "$Z"; }
-hint() { printf '  %s     %s->%s %s%s%s\n' "$BAR" "$M" "$Z" "$D" "$1" "$Z"; }
+hint() {
+  printf '%s\n' "$1" | fold -s -w $((COLS - 12)) | {
+    IFS= read -r h_line && printf '  %s     %s->%s %s%s%s\n' "$BAR" "$M" "$Z" "$D" "$h_line" "$Z"
+    while IFS= read -r h_line; do printf '  %s        %s%s%s\n' "$BAR" "$D" "$h_line" "$Z"; done
+  }
+}
 ok() { printf '  %s  %s✔%s  %s\n' "$BAR" "$G" "$Z" "$*"; }
-info() { printf '  %s  %s%s%s\n' "$BAR" "$D" "$*" "$Z"; }
+info() { wrapped 2 "$D" "$*"; }
 warn() { printf '  %s  %s▲%s  %s%s%s\n' "$BAR" "$Y" "$Z" "$Y" "$1" "$Z"; [ -n "${2:-}" ] && hint "$2"; return 0; }
 title() { printf '  %s\n  %s●%s  %s%s%s\n' "$BAR" "$A" "$Z" "$B" "$*" "$Z"; }
 die() {
@@ -63,6 +80,15 @@ confirm() {
   printf '  %s\n  %s◆%s  %s%s%s %s[Y/n]%s ' "$BAR" "$A" "$Z" "$B" "$1" "$Z" "$M" "$Z"
   read -r ans </dev/tty || return 1
   case $ans in n | N | no | NO) return 1 ;; *) return 0 ;; esac
+}
+
+# Streams a command's output down the gutter, dimmed and indented, and returns its status.
+gutter_run() {
+  rm -f "$TMP/rc"
+  { "$@" 2>&1 </dev/tty; echo $? >"$TMP/rc"; } | while IFS= read -r gr_line; do
+    wrapped 5 "$D" "$gr_line"
+  done
+  return "$(cat "$TMP/rc")"
 }
 
 # Interactive tools (logins, wrangler deploy) get the terminal as stdin.
@@ -205,8 +231,8 @@ while ! spin "building" pnpm run build; do
 done
 ok "built"
 
-info "wrangler creates the D1 database on the first deploy and may ask you to confirm"
-while ! WRANGLER_OUTPUT_FILE_PATH="$TMP/wrangler-out.json" $WR deploy; do
+info "wrangler creates the D1 database on the first deploy"
+while ! WRANGLER_OUTPUT_FILE_PATH="$TMP/wrangler-out.json" gutter_run $WR deploy; do
   retry_or_die "deploy failed" "check the output above"
 done
 URL=$(grep -Eo 'https://[A-Za-z0-9.-]+\.workers\.dev' "$TMP/wrangler-out.json" 2>/dev/null | head -n 1)
@@ -218,7 +244,7 @@ if ! $WR secret list --format json >"$TMP/secret-list.json" 2>"$TMP/secret-list.
 elif grep -q '"SETUP_TOKEN"' "$TMP/secret-list.json"; then
   ok "secrets already exist, leaving them as they are"
 else
-  while ! $WR secret bulk "$TMP/secrets.json"; do
+  while ! gutter_run $WR secret bulk "$TMP/secrets.json"; do
     retry_or_die "could not upload the secrets" "check the output above"
   done
   UPLOADED=1
@@ -274,6 +300,7 @@ elif confirm "Created a channel and copied its key?"; then
   printf '  %s  Channel name: ' "$BAR"
   read -r CHANNEL </dev/tty
   if [ -n "$CHANNEL" ]; then
+    printf '  %s  ' "$BAR"
     tty_run pop login "$CHANNEL" || warn "login did not complete" "run: pop login $CHANNEL"
     if pop send -c "$CHANNEL" "pop is live" >/dev/null 2>&1; then
       ok "sent a test message, check your device"
