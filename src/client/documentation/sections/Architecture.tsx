@@ -19,9 +19,11 @@ export function ArchitectureSection() {
           not fail the send.
         </P>
         <P>
-          Pushes use the Web Push protocol with VAPID keys. The push service tells the server when a
-          subscription is gone, and the server deletes it. A message written in the web app is
-          pushed to every device except the sender's.
+          Pushes use the Web Push protocol with VAPID keys. Each one is a Declarative Web Push
+          message, so Safari on iOS 18.4 and later shows it straight from the push, without starting
+          the web app. Other browsers pass it to the service worker, which shows it. The push
+          service tells the server when a subscription is gone, and the server deletes it. A message
+          written in the web app is pushed to every device except the sender's.
         </P>
         <P>
           Tapping a notification opens its link if it has one, and the message in the app if not.

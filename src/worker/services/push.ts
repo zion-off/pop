@@ -1,6 +1,7 @@
 import { buildPushPayload, type VapidKeys } from '@block65/webcrypto-web-push';
 import { LIMITS } from '../../shared/limits.ts';
 import type { PushPayload } from '../../shared/push.ts';
+import { encodePushMessage, type PushMessage } from '../../shared/pushMessage.ts';
 import type { StoredSubscription } from '../repositories/subscriptions.ts';
 
 const GONE_STATUSES: readonly number[] = [404, 410];
@@ -25,39 +26,41 @@ export const MAX_PUSH_PAYLOAD_BYTES = 4096 - 86 - 17;
 
 const encoder = new TextEncoder();
 
-function payloadBytes(payload: PushPayload): number {
-  return encoder.encode(JSON.stringify(payload)).length;
+function messageBytes(message: PushMessage): number {
+  return encoder.encode(JSON.stringify(message)).length;
 }
 
 // Long text is cut for the push only, and the stored notification keeps the full text. The
 // character limits keep most pushes small. Text that is mostly multi-byte characters, or a long
 // link, can still overflow, so the message is then cut further until the whole push fits. The
 // link stays whole, since a tap opens it.
-export function toPushPayload(payload: PushPayload): PushPayload {
+export function toPushMessage(payload: PushPayload, appOrigin: string): PushMessage {
+  const fits = (candidate: PushPayload) =>
+    messageBytes(encodePushMessage(candidate, appOrigin)) <= MAX_PUSH_PAYLOAD_BYTES;
   const cut = {
     ...payload,
     title: truncate(payload.title, LIMITS.pushTitle),
     message: truncate(payload.message, LIMITS.pushMessage),
   };
-  return payloadBytes(cut) <= MAX_PUSH_PAYLOAD_BYTES ? cut : fitMessage(cut);
+  return encodePushMessage(fits(cut) ? cut : fitMessage(cut, fits), appOrigin);
 }
 
 // The longest cut of the message that fits, found by binary search over its length in characters.
-// One character always fits: the title, channel name and link limits add up to far less than the
-// budget.
-function fitMessage(payload: PushPayload): PushPayload {
+// One character always fits: the title and link limits add up to far less than the budget, even
+// with the link sent twice, as where a tap goes and in the notification's data.
+function fitMessage(payload: PushPayload, fits: (candidate: PushPayload) => boolean): PushPayload {
   const withMessage = (characters: number) => ({
     ...payload,
     message: truncate(payload.message, characters),
   });
-  let fits = 1;
+  let fitting = 1;
   let overflows = Array.from(payload.message).length;
-  while (overflows - fits > 1) {
-    const middle = Math.floor((fits + overflows) / 2);
-    if (payloadBytes(withMessage(middle)) <= MAX_PUSH_PAYLOAD_BYTES) fits = middle;
+  while (overflows - fitting > 1) {
+    const middle = Math.floor((fitting + overflows) / 2);
+    if (fits(withMessage(middle))) fitting = middle;
     else overflows = middle;
   }
-  return withMessage(fits);
+  return withMessage(fitting);
 }
 
 function truncate(value: string, maxCharacters: number): string {
@@ -70,6 +73,7 @@ function truncate(value: string, maxCharacters: number): string {
 export class WebPushSender implements PushSender {
   private readonly subscriptions: SubscriptionStore;
   private readonly vapid: VapidKeys;
+  private readonly appOrigin: string;
   private readonly transport: typeof fetch;
   private readonly timeoutMs: number;
 
@@ -78,18 +82,20 @@ export class WebPushSender implements PushSender {
   constructor(
     subscriptions: SubscriptionStore,
     vapid: VapidKeys,
+    appOrigin: string,
     transport: typeof fetch = (input, init) => fetch(input, init),
     timeoutMs: number = DEFAULT_TIMEOUT_MS,
   ) {
     this.subscriptions = subscriptions;
     this.vapid = vapid;
+    this.appOrigin = appOrigin;
     this.transport = transport;
     this.timeoutMs = timeoutMs;
   }
 
   // Returns how many devices the push service accepted the message for.
   async send(payload: PushPayload, { except }: PushOptions = {}): Promise<number> {
-    const body = JSON.stringify(toPushPayload(payload));
+    const body = JSON.stringify(toPushMessage(payload, this.appOrigin));
     const targets = (await this.subscriptions.list()).filter(
       (target) => target.endpoint !== except,
     );

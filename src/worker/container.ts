@@ -54,7 +54,7 @@ export function createContainer(env: Bindings, requestUrl: string): Container {
     publicKey: config.VAPID_PUBLIC_KEY,
     privateKey: config.VAPID_PRIVATE_KEY,
   };
-  const pushSender = new WebPushSender(subscriptions, vapid);
+  const pushSender = new WebPushSender(subscriptions, vapid, config.ORIGIN);
   const hub = new ChannelHubClient(env.HUB);
 
   const sessions = new SessionService(sessionRepository);

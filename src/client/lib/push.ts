@@ -1,3 +1,4 @@
+import { LAUNCH_NOTIFICATION_PARAM } from '../../shared/launch.ts';
 import { swMessageSchema, type ClientMessage } from '../../shared/push.ts';
 import { NOTIFICATION_TAP_CHANNEL } from '../../shared/pushChannel.ts';
 import { pushSubscriptionSchema } from '../../shared/schemas.ts';
@@ -82,14 +83,14 @@ function postToServiceWorker(message: ClientMessage): void {
     .catch(() => {});
 }
 
-// Consumes a `?notification=<id>` launch parameter (used on cold-start openWindow)
-// and rewrites the URL to the hash route.
+// Consumes a `?notification=<id>` launch parameter, which a tap on a notification opens, and
+// rewrites the URL to the hash route.
 export function consumeLaunchNotification(open: (notificationId: number) => void): void {
   const params = new URLSearchParams(window.location.search);
-  const raw = params.get('notification');
+  const raw = params.get(LAUNCH_NOTIFICATION_PARAM);
   if (raw === null) return;
   const id = Number(raw);
-  params.delete('notification');
+  params.delete(LAUNCH_NOTIFICATION_PARAM);
   const search = params.toString();
   const cleanPath = `${window.location.pathname}${search ? `?${search}` : ''}${window.location.hash}`;
   window.history.replaceState(window.history.state, '', cleanPath);
